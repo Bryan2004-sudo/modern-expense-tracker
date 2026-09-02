@@ -1,0 +1,118 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AccountType {
+  CASH
+  BANK
+  E_WALLET
+  CREDIT_CARD
+}
+
+enum CategoryType {
+  INCOME
+  EXPENSE
+}
+
+enum CategorySource {
+  DEFAULT
+  CUSTOM
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  firebaseUid  String   @unique @map("firebase_uid") @db.VarChar(128)
+  email        String   @unique @db.VarChar(320)
+  displayName  String?  @map("display_name") @db.VarChar(120)
+  photoUrl     String?  @map("photo_url") @db.Text
+  baseCurrency String   @map("base_currency") @db.Char(3)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  accounts     Account[]
+  categories   Category[]
+  transactions Transaction[]
+
+  @@map("users")
+}
+
+model Account {
+  id             String      @id @default(uuid()) @db.Uuid
+  userId         String      @map("user_id") @db.Uuid
+  name           String      @db.VarChar(80)
+  normalizedName String      @map("normalized_name") @db.VarChar(80)
+  type           AccountType
+  openingBalance Decimal     @default(0) @map("opening_balance") @db.Decimal(19, 4)
+  isArchived     Boolean     @default(false) @map("is_archived")
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user                    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceTransactions      Transaction[] @relation("SourceAccountTransactions")
+  destinationTransactions Transaction[] @relation("DestinationAccountTransactions")
+
+  @@unique([userId, normalizedName])
+  @@index([userId, isArchived])
+  @@map("accounts")
+}
+
+model Category {
+  id             String         @id @default(uuid()) @db.Uuid
+  userId         String         @map("user_id") @db.Uuid
+  name           String         @db.VarChar(60)
+  normalizedName String         @map("normalized_name") @db.VarChar(60)
+  type           CategoryType
+  source         CategorySource @default(CUSTOM)
+  isArchived     Boolean        @default(false) @map("is_archived")
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+
+  @@unique([userId, type, normalizedName])
+  @@index([userId, type, isArchived])
+  @@map("categories")
+}
+
+model Transaction {
+  id                   String          @id @default(uuid()) @db.Uuid
+  userId               String          @map("user_id") @db.Uuid
+  accountId            String          @map("account_id") @db.Uuid
+  destinationAccountId String?         @map("destination_account_id") @db.Uuid
+  categoryId           String?         @map("category_id") @db.Uuid
+  type                 TransactionType
+  amount               Decimal         @db.Decimal(19, 4)
+  occurredOn           DateTime        @map("occurred_on") @db.Date
+  notes                String?         @db.VarChar(500)
+  createdAt            DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  account Account @relation("SourceAccountTransactions", fields: [accountId], references: [id], onDelete: Restrict)
+
+  destinationAccount Account? @relation("DestinationAccountTransactions", fields: [destinationAccountId], references: [id], onDelete: Restrict)
+
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@index([userId, occurredOn])
+  @@index([userId, type, occurredOn])
+  @@index([userId, accountId, occurredOn])
+  @@index([userId, destinationAccountId, occurredOn])
+  @@index([userId, categoryId, occurredOn])
+  @@index([userId, amount])
+  @@map("transactions")
+}

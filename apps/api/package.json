@@ -1,0 +1,49 @@
+{
+  "name": "@expense-tracker/api",
+  "version": "1.0.0",
+  "private": true,
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "prisma generate --config prisma.config.ts && rimraf dist && tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
+    "typecheck": "prisma generate --config prisma.config.ts && tsc --noEmit -p tsconfig.json",
+    "test": "jest --runInBand",
+    "test:coverage": "jest --coverage --runInBand",
+    "prisma:generate": "prisma generate --config prisma.config.ts",
+    "prisma:migrate": "prisma migrate dev --config prisma.config.ts",
+    "prisma:deploy": "prisma migrate deploy --config prisma.config.ts",
+    "prisma:seed": "prisma db seed --config prisma.config.ts",
+    "clean": "rimraf dist src/generated/prisma coverage"
+  },
+  "dependencies": {
+    "@expense-tracker/contracts": "workspace:*",
+    "@prisma/adapter-pg": "7.9.1",
+    "@prisma/client": "7.9.1",
+    "compression": "1.8.1",
+    "cors": "2.8.5",
+    "decimal.js": "10.6.0",
+    "dotenv": "16.6.1",
+    "express": "4.21.2",
+    "firebase-admin": "13.4.0",
+    "helmet": "8.1.0",
+    "pg": "8.16.3",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/compression": "1.8.1",
+    "@types/cors": "2.8.19",
+    "@types/express": "4.17.23",
+    "@types/jest": "29.5.14",
+    "@types/node": "22.17.2",
+    "@types/pg": "8.15.5",
+    "@types/supertest": "6.0.3",
+    "jest": "29.7.0",
+    "prisma": "7.9.1",
+    "rimraf": "6.0.1",
+    "supertest": "7.1.4",
+    "ts-jest": "29.4.1",
+    "tsx": "4.20.5",
+    "typescript": "5.9.2"
+  }
+}

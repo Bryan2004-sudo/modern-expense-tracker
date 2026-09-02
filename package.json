@@ -1,0 +1,37 @@
+{
+  "name": "modern-expense-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.15.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm prepare:workspace && pnpm --parallel --filter @expense-tracker/api --filter @expense-tracker/web dev",
+    "dev:api": "pnpm prepare:workspace && pnpm --filter @expense-tracker/api dev",
+    "dev:web": "pnpm prepare:workspace && pnpm --filter @expense-tracker/web dev",
+    "prepare:workspace": "pnpm --filter @expense-tracker/contracts build && pnpm --filter @expense-tracker/api prisma:generate",
+    "postinstall": "pnpm --filter @expense-tracker/api exec prisma generate",
+    "build": "pnpm prepare:workspace && pnpm --filter @expense-tracker/api build && pnpm --filter @expense-tracker/web build",
+    "typecheck": "pnpm prepare:workspace && pnpm --filter @expense-tracker/contracts typecheck && pnpm --filter @expense-tracker/api typecheck && pnpm --filter @expense-tracker/web typecheck",
+    "lint": "eslint apps packages --ext .ts,.tsx --report-unused-disable-directives --max-warnings 0",
+    "test": "pnpm prepare:workspace && pnpm --filter @expense-tracker/api test && pnpm --filter @expense-tracker/web test",
+    "test:coverage": "pnpm prepare:workspace && pnpm --filter @expense-tracker/api test:coverage && pnpm --filter @expense-tracker/web test:coverage",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:migrate": "pnpm --filter @expense-tracker/api prisma:migrate",
+    "db:seed": "pnpm --filter @expense-tracker/api prisma:seed",
+    "clean": "pnpm --filter @expense-tracker/contracts clean && pnpm --filter @expense-tracker/api clean && pnpm --filter @expense-tracker/web clean",
+    "verify:phase1": "bash scripts/verify-phase1.sh"
+  },
+  "devDependencies": {
+    "@next/eslint-plugin-next": "15.5.2",
+    "@typescript-eslint/eslint-plugin": "8.42.0",
+    "@typescript-eslint/parser": "8.42.0",
+    "eslint": "8.57.1",
+    "eslint-plugin-react-hooks": "5.2.0",
+    "prettier": "3.6.2",
+    "rimraf": "6.0.1",
+    "typescript": "5.9.2"
+  }
+}
