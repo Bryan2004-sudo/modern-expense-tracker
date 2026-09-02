@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Modal } from '@/components/ui/modal';
+import { MoneyAmount } from '@/components/ui/money-amount';
 import { EmptyState, LoadingState, Notice } from '@/components/ui/status';
 import {
   useAccounts,
@@ -19,7 +20,7 @@ import {
   useDeleteAccount,
   useUpdateAccount,
 } from '@/features/accounts/hooks/use-accounts';
-import { accountTypeLabel, formatMoney } from '@/lib/utils/format';
+import { accountTypeLabel } from '@/lib/utils/format';
 import { useDashboard } from '@/features/dashboard/hooks/use-dashboard';
 
 export default function AccountsPage() {
@@ -137,11 +138,13 @@ export default function AccountsPage() {
             </div>
             <p className="mt-5 text-lg font-black text-slate-950">{account.name}</p>
             <p className="mt-1 text-sm text-slate-500">Current balance</p>
-            <p className="mt-1 text-2xl font-black tracking-tight">
-              {formatMoney(account.balance, currency)}
-            </p>
+            <MoneyAmount
+              className="mt-1 block text-2xl font-black tracking-tight text-slate-950"
+              currency={currency}
+              value={account.balance}
+            />
             <p className="mt-2 text-xs text-slate-400">
-              Opening: {formatMoney(account.openingBalance, currency)}
+              Opening: <MoneyAmount currency={currency} value={account.openingBalance} />
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
               {account.isArchived ? (

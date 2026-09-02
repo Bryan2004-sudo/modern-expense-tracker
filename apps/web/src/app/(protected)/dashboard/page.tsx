@@ -5,10 +5,11 @@ import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { MoneyAmount } from '@/components/ui/money-amount';
 import { EmptyState, LoadingState, Notice } from '@/components/ui/status';
 import { SummaryCard } from '@/features/dashboard/components/summary-card';
 import { useDashboard } from '@/features/dashboard/hooks/use-dashboard';
-import { accountTypeLabel, formatDate, formatMoney } from '@/lib/utils/format';
+import { accountTypeLabel, formatDate } from '@/lib/utils/format';
 
 export default function DashboardPage() {
   const dashboard = useDashboard();
@@ -49,30 +50,34 @@ export default function DashboardPage() {
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
+          amount={data.totalBalance}
+          currency={data.currency}
           icon={WalletCards}
           label="Total balance"
           supportingText="Active accounts combined"
-          value={formatMoney(data.totalBalance, data.currency)}
         />
         <SummaryCard
+          amount={data.totalIncome}
+          currency={data.currency}
           icon={ArrowUpRight}
           label="Total income"
           supportingText="Transfers are excluded"
           tone="income"
-          value={formatMoney(data.totalIncome, data.currency)}
         />
         <SummaryCard
+          amount={data.totalExpense}
+          currency={data.currency}
           icon={ArrowDownRight}
           label="Total expenses"
           supportingText="Transfers are excluded"
           tone="expense"
-          value={formatMoney(data.totalExpense, data.currency)}
         />
         <SummaryCard
+          amount={data.netCashFlow}
+          currency={data.currency}
           icon={Scale}
           label="Net cash flow"
           supportingText="Income minus expenses"
-          value={formatMoney(data.netCashFlow, data.currency)}
         />
       </section>
 
@@ -113,9 +118,11 @@ export default function DashboardPage() {
                     <p className="truncate font-bold text-slate-800">{account.name}</p>
                     <p className="text-xs text-slate-500">{accountTypeLabel(account.type)}</p>
                   </div>
-                  <p className="shrink-0 font-black text-slate-900">
-                    {formatMoney(account.balance, data.currency)}
-                  </p>
+                  <MoneyAmount
+                    className="shrink-0 font-black text-slate-900"
+                    currency={data.currency}
+                    value={account.balance}
+                  />
                 </div>
               ))
             )}
@@ -150,8 +157,12 @@ export default function DashboardPage() {
                       : transaction.type === 'EXPENSE'
                         ? 'expense'
                         : 'transfer';
-                  const prefix =
-                    transaction.type === 'INCOME' ? '+' : transaction.type === 'EXPENSE' ? '-' : '';
+                  const sign =
+                    transaction.type === 'INCOME'
+                      ? 'positive'
+                      : transaction.type === 'EXPENSE'
+                        ? 'negative'
+                        : 'none';
                   return (
                     <div
                       className="flex items-center justify-between gap-4 rounded-2xl px-2 py-3 hover:bg-slate-50"
@@ -172,10 +183,12 @@ export default function DashboardPage() {
                           · {formatDate(transaction.occurredOn)}
                         </p>
                       </div>
-                      <p className="shrink-0 font-black text-slate-900">
-                        {prefix}
-                        {formatMoney(transaction.amount, data.currency)}
-                      </p>
+                      <MoneyAmount
+                        className="shrink-0 font-black text-slate-900"
+                        currency={data.currency}
+                        sign={sign}
+                        value={transaction.amount}
+                      />
                     </div>
                   );
                 })}

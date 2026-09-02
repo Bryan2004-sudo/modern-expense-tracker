@@ -1,6 +1,8 @@
 import { ArrowRight, Layers3, LockKeyhole, WalletCards } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { MoneyAmount } from '@/components/ui/money-amount';
+import type { MoneySign } from '@/components/ui/money-amount';
 
 export default function HomePage() {
   return (
@@ -79,22 +81,41 @@ export default function HomePage() {
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-sm font-medium text-slate-500">Total balance</p>
-                <p className="mt-1 text-4xl font-black tracking-tight">₱82,430.25</p>
+                <MoneyAmount
+                  className="mt-1 block text-4xl font-black tracking-tight text-slate-950"
+                  currency="PHP"
+                  value={82430.25}
+                />
               </div>
               <span className="rounded-xl bg-brand-50 px-3 py-2 text-xs font-bold text-brand-700">
                 All accounts
               </span>
             </div>
             <div className="mt-6 grid grid-cols-2 gap-3">
-              <Metric label="Income" value="₱48,500.00" tone="text-emerald-700" />
-              <Metric label="Expenses" value="₱21,745.50" tone="text-rose-700" />
+              <Metric amount={48500} label="Income" tone="text-emerald-700" />
+              <Metric amount={21745.5} label="Expenses" tone="text-rose-700" />
             </div>
             <div className="mt-6 space-y-3">
               {[
-                ['Salary', 'Main Bank', '+₱35,000.00'],
-                ['Groceries', 'Credit Card', '-₱2,180.25'],
-                ['Transfer', 'Bank → E-wallet', '₱3,000.00'],
-              ].map(([title, subtitle, amount]) => (
+                {
+                  title: 'Salary',
+                  subtitle: 'Main Bank',
+                  amount: 35000,
+                  sign: 'positive' as MoneySign,
+                },
+                {
+                  title: 'Groceries',
+                  subtitle: 'Credit Card',
+                  amount: 2180.25,
+                  sign: 'negative' as MoneySign,
+                },
+                {
+                  title: 'Transfer',
+                  subtitle: 'Bank → E-wallet',
+                  amount: 3000,
+                  sign: 'none' as MoneySign,
+                },
+              ].map(({ title, subtitle, amount, sign }) => (
                 <div
                   className="flex items-center justify-between rounded-2xl border border-slate-100 p-4"
                   key={title}
@@ -103,7 +124,12 @@ export default function HomePage() {
                     <p className="font-semibold text-slate-800">{title}</p>
                     <p className="text-sm text-slate-500">{subtitle}</p>
                   </div>
-                  <p className="text-sm font-bold text-slate-800">{amount}</p>
+                  <MoneyAmount
+                    className="text-sm font-bold text-slate-800"
+                    currency="PHP"
+                    sign={sign}
+                    value={amount}
+                  />
                 </div>
               ))}
             </div>
@@ -124,11 +150,15 @@ function Feature({ icon, title, text }: { icon: ReactNode; title: string; text: 
   );
 }
 
-function Metric({ label, value, tone }: { label: string; value: string; tone: string }) {
+function Metric({ amount, label, tone }: { amount: number; label: string; tone: string }) {
   return (
     <div className="rounded-2xl bg-slate-50 p-4">
       <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-      <p className={`mt-1 text-lg font-black ${tone}`}>{value}</p>
+      <MoneyAmount
+        className={`mt-1 block text-lg font-black ${tone}`}
+        currency="PHP"
+        value={amount}
+      />
     </div>
   );
 }

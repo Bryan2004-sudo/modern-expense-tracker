@@ -22,6 +22,7 @@ import { Card } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
+import { MoneyAmount } from '@/components/ui/money-amount';
 import { Select } from '@/components/ui/select';
 import { EmptyState, LoadingState, Notice } from '@/components/ui/status';
 import { useAccounts } from '@/features/accounts/hooks/use-accounts';
@@ -35,7 +36,7 @@ import {
   useUpdateTransaction,
 } from '@/features/transactions/hooks/use-transactions';
 import type { TransactionFilters } from '@/features/transactions/api/transactions';
-import { formatDate, formatMoney } from '@/lib/utils/format';
+import { formatDate } from '@/lib/utils/format';
 
 interface FilterFormState {
   search: string;
@@ -316,8 +317,12 @@ export default function TransactionsPage() {
                       : transaction.type === 'EXPENSE'
                         ? 'expense'
                         : 'transfer';
-                  const prefix =
-                    transaction.type === 'INCOME' ? '+' : transaction.type === 'EXPENSE' ? '-' : '';
+                  const sign =
+                    transaction.type === 'INCOME'
+                      ? 'positive'
+                      : transaction.type === 'EXPENSE'
+                        ? 'negative'
+                        : 'none';
                   return (
                     <tr className="hover:bg-slate-50/70" key={transaction.id}>
                       <td className="whitespace-nowrap px-5 py-4 font-medium text-slate-600">
@@ -343,9 +348,13 @@ export default function TransactionsPage() {
                           </>
                         ) : null}
                       </td>
-                      <td className="whitespace-nowrap px-5 py-4 text-right font-black text-slate-900">
-                        {prefix}
-                        {formatMoney(transaction.amount, currency)}
+                      <td className="whitespace-nowrap px-5 py-4 text-right">
+                        <MoneyAmount
+                          className="font-black text-slate-900"
+                          currency={currency}
+                          sign={sign}
+                          value={transaction.amount}
+                        />
                       </td>
                       <td className="px-5 py-4">
                         <div className="flex justify-end gap-1">
