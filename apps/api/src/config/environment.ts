@@ -13,6 +13,20 @@ const environmentSchema = z.object({
     .regex(/^[A-Za-z]{3}$/)
     .transform((value) => value.toUpperCase())
     .default('PHP'),
+  DEFAULT_TIME_ZONE: z
+    .string()
+    .trim()
+    .min(1)
+    .max(64)
+    .refine((value) => {
+      try {
+        new Intl.DateTimeFormat('en-US', { timeZone: value }).format();
+        return true;
+      } catch {
+        return false;
+      }
+    }, 'DEFAULT_TIME_ZONE must be a valid IANA time zone such as Asia/Manila.')
+    .default('UTC'),
   FIREBASE_PROJECT_ID: z.string().optional(),
   FIREBASE_CLIENT_EMAIL: z.string().email().optional(),
   FIREBASE_PRIVATE_KEY: z.string().optional(),

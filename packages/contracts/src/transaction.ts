@@ -112,6 +112,7 @@ export interface TransactionAccountDto {
   id: string;
   name: string;
   type: AccountType;
+  currencyCode: string;
 }
 
 export interface TransactionCategoryDto {
@@ -124,6 +125,16 @@ export interface TransactionDto {
   id: string;
   type: TransactionType;
   amount: string;
+  currencyCode: string;
+  baseCurrencyCode: string;
+  exchangeRateToBase: string;
+  baseAmount: string;
+  exchangeRateEffectiveOn: string;
+  exchangeRateProvider: string;
+  destinationAmount: string | null;
+  destinationCurrencyCode: string | null;
+  destinationExchangeRateToBase: string | null;
+  destinationBaseAmount: string | null;
   occurredOn: string;
   notes: string | null;
   account: TransactionAccountDto;

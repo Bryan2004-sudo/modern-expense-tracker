@@ -7,6 +7,10 @@ import {
   type UpdateTransactionInput,
 } from '@expense-tracker/contracts';
 import Decimal from 'decimal.js';
+import {
+  createIdentityConversion,
+  normalizeCurrencyCode,
+} from '../../shared/currency/currency-conversion';
 import { AppError } from '../../shared/errors/app-error';
 import { fromIsoDate, toIsoDate } from '../../shared/utils/date';
 import type { AccountRepository } from '../accounts/account.repository';
@@ -16,11 +20,29 @@ import type { CategoryRecord } from '../categories/category.types';
 import type { TransactionRepository } from './transaction.repository';
 import type { SaveTransactionRecord, TransactionRecord } from './transaction.types';
 
+function optionalMoney(value: string | null): string | null {
+  return value === null ? null : new Decimal(value).toFixed(4);
+}
+
+function optionalRate(value: string | null): string | null {
+  return value === null ? null : new Decimal(value).toFixed(12);
+}
+
 function toDto(transaction: TransactionRecord): TransactionDto {
   return {
     id: transaction.id,
     type: transaction.type,
     amount: new Decimal(transaction.amount).toFixed(4),
+    currencyCode: transaction.currencyCode,
+    baseCurrencyCode: transaction.baseCurrencyCode,
+    exchangeRateToBase: new Decimal(transaction.exchangeRateToBase).toFixed(12),
+    baseAmount: new Decimal(transaction.baseAmount).toFixed(4),
+    exchangeRateEffectiveOn: toIsoDate(transaction.exchangeRateEffectiveOn),
+    exchangeRateProvider: transaction.exchangeRateProvider,
+    destinationAmount: optionalMoney(transaction.destinationAmount),
+    destinationCurrencyCode: transaction.destinationCurrencyCode,
+    destinationExchangeRateToBase: optionalRate(transaction.destinationExchangeRateToBase),
+    destinationBaseAmount: optionalMoney(transaction.destinationBaseAmount),
     occurredOn: toIsoDate(transaction.occurredOn),
     notes: transaction.notes,
     account: transaction.account,
@@ -34,6 +56,11 @@ function toDto(transaction: TransactionRecord): TransactionDto {
 export interface TransactionPageDto {
   items: TransactionDto[];
   meta: PaginationMeta;
+}
+
+interface ValidatedReferences {
+  source: AccountRecord;
+  destination: AccountRecord | null;
 }
 
 export class TransactionService {
@@ -62,8 +89,9 @@ export class TransactionService {
 
   public async create(userId: string, input: CreateTransactionInput): Promise<TransactionDto> {
     const canonical = createTransactionSchema.parse(input);
-    await this.validateReferences(userId, canonical);
-    return toDto(await this.repository.create(this.toSaveRecord(userId, canonical)));
+    const references = await this.validateReferences(userId, canonical);
+    const save = await this.toSaveRecord(userId, canonical, references);
+    return toDto(await this.repository.create(save));
   }
 
   public async update(
@@ -85,12 +113,22 @@ export class TransactionService {
       notes: input.notes !== undefined ? input.notes : current.notes,
     });
 
-    await this.validateReferences(userId, merged, current);
-    const save = this.toSaveRecord(userId, merged);
+    const references = await this.validateReferences(userId, merged, current);
+    const save = await this.toSaveRecord(userId, merged, references);
     return toDto(
       await this.repository.update(userId, id, {
         type: save.type,
         amount: save.amount,
+        currencyCode: save.currencyCode,
+        baseCurrencyCode: save.baseCurrencyCode,
+        exchangeRateToBase: save.exchangeRateToBase,
+        baseAmount: save.baseAmount,
+        exchangeRateEffectiveOn: save.exchangeRateEffectiveOn,
+        exchangeRateProvider: save.exchangeRateProvider,
+        destinationAmount: save.destinationAmount,
+        destinationCurrencyCode: save.destinationCurrencyCode,
+        destinationExchangeRateToBase: save.destinationExchangeRateToBase,
+        destinationBaseAmount: save.destinationBaseAmount,
         accountId: save.accountId,
         destinationAccountId: save.destinationAccountId,
         categoryId: save.categoryId,
@@ -114,14 +152,14 @@ export class TransactionService {
     userId: string,
     input: CreateTransactionInput,
     existing?: TransactionRecord,
-  ): Promise<void> {
+  ): Promise<ValidatedReferences> {
     const source = await this.requireAccount(userId, input.accountId);
     this.assertAccountAvailable(source, existing?.accountId === source.id);
 
     if (input.type === 'TRANSFER') {
       const destination = await this.requireAccount(userId, input.destinationAccountId as string);
       this.assertAccountAvailable(destination, existing?.destinationAccountId === destination.id);
-      return;
+      return { source, destination };
     }
 
     const category = await this.requireCategory(userId, input.categoryId as string);
@@ -139,6 +177,8 @@ export class TransactionService {
         `An ${input.type.toLowerCase()} transaction requires an ${input.type.toLowerCase()} category.`,
       );
     }
+
+    return { source, destination: null };
   }
 
   private async requireAccount(userId: string, id: string): Promise<AccountRecord> {
@@ -175,16 +215,62 @@ export class TransactionService {
     return transaction;
   }
 
-  private toSaveRecord(userId: string, input: CreateTransactionInput): SaveTransactionRecord {
+  private async toSaveRecord(
+    userId: string,
+    input: CreateTransactionInput,
+    references: ValidatedReferences,
+  ): Promise<SaveTransactionRecord> {
+    const baseCurrency = await this.accountRepository.findUserBaseCurrency(userId);
+    if (!baseCurrency) {
+      throw new AppError(404, 'USER_NOT_FOUND', 'The authenticated user profile was not found.');
+    }
+
+    const normalizedBaseCurrency = normalizeCurrencyCode(baseCurrency);
+    if (references.source.currencyCode !== normalizedBaseCurrency) {
+      throw new AppError(
+        503,
+        'EXCHANGE_RATE_SERVICE_NOT_READY',
+        'Cross-currency transaction entry will be enabled with the Phase 2 rate provider.',
+      );
+    }
+
+    if (references.destination && references.destination.currencyCode !== normalizedBaseCurrency) {
+      throw new AppError(
+        503,
+        'EXCHANGE_RATE_SERVICE_NOT_READY',
+        'Cross-currency transfers will be enabled with the Phase 2 rate provider.',
+      );
+    }
+
+    const occurredOn = fromIsoDate(input.occurredOn);
+    const sourceConversion = createIdentityConversion(
+      input.amount,
+      references.source.currencyCode,
+      occurredOn,
+    );
+    const destinationConversion = references.destination
+      ? createIdentityConversion(input.amount, references.destination.currencyCode, occurredOn)
+      : null;
+
     return {
       userId,
       type: input.type,
-      amount: new Decimal(input.amount).toFixed(4),
+      amount: sourceConversion.sourceAmount,
+      currencyCode: sourceConversion.sourceCurrencyCode,
+      baseCurrencyCode: sourceConversion.targetCurrencyCode,
+      exchangeRateToBase: sourceConversion.rate,
+      baseAmount: sourceConversion.targetAmount,
+      exchangeRateEffectiveOn: sourceConversion.effectiveOn,
+      exchangeRateProvider: sourceConversion.provider,
+      destinationAmount: destinationConversion?.targetAmount ?? null,
+      destinationCurrencyCode: destinationConversion?.targetCurrencyCode ?? null,
+      destinationExchangeRateToBase: destinationConversion?.rate ?? null,
+      destinationBaseAmount: destinationConversion?.targetAmount ?? null,
       accountId: input.accountId,
       destinationAccountId:
         input.type === 'TRANSFER' ? (input.destinationAccountId as string) : null,
       categoryId: input.type === 'TRANSFER' ? null : (input.categoryId as string),
-      occurredOn: fromIsoDate(input.occurredOn),
+      occurredOn,
       notes: input.notes?.trim() ? input.notes.trim() : null,
     };
   }

@@ -13,6 +13,9 @@ export const listAccountsQuerySchema = z.object({
 });
 export type ListAccountsQuery = z.infer<typeof listAccountsQuerySchema>;
 
+// Phase 2 foundation keeps account creation backward-compatible. The currency
+// is assigned from the authenticated user's base currency until the dedicated
+// multi-currency account UI and rate service are enabled in the next increment.
 export const createAccountSchema = z.object({
   name: z.string().trim().min(1, 'Account name is required.').max(80),
   type: accountTypeSchema,
@@ -34,6 +37,7 @@ export interface AccountDto {
   id: string;
   name: string;
   type: AccountType;
+  currencyCode: string;
   openingBalance: string;
   balance: string;
   isArchived: boolean;

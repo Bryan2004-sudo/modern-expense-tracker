@@ -16,6 +16,7 @@ export interface AccountRepository {
     normalizedName: string,
     excludeId?: string,
   ): Promise<AccountRecord | null>;
+  findUserBaseCurrency(userId: string): Promise<string | null>;
   create(input: CreateAccountRecord): Promise<AccountRecord>;
   update(userId: string, id: string, input: UpdateAccountRecord): Promise<AccountRecord>;
   countTransactions(userId: string, id: string): Promise<number>;
@@ -28,6 +29,7 @@ function toRecord(account: {
   name: string;
   normalizedName: string;
   type: AccountType;
+  currencyCode: string;
   openingBalance: { toString(): string };
   isArchived: boolean;
   createdAt: Date;
@@ -35,6 +37,7 @@ function toRecord(account: {
 }): AccountRecord {
   return {
     ...account,
+    currencyCode: account.currencyCode.trim(),
     openingBalance: account.openingBalance.toString(),
   };
 }
@@ -59,7 +62,7 @@ export class PrismaAccountRepository implements AccountRepository {
       this.prisma.transaction.groupBy({
         by: ['destinationAccountId'],
         where: { userId, type: 'TRANSFER', destinationAccountId: { not: null } },
-        _sum: { amount: true },
+        _sum: { destinationAmount: true },
       }),
     ]);
 
@@ -76,7 +79,7 @@ export class PrismaAccountRepository implements AccountRepository {
       if (!group.destinationAccountId) continue;
       destinationEffects.set(
         group.destinationAccountId,
-        new Decimal(group._sum.amount?.toString() ?? '0'),
+        new Decimal(group._sum.destinationAmount?.toString() ?? '0'),
       );
     }
 
@@ -107,6 +110,14 @@ export class PrismaAccountRepository implements AccountRepository {
       },
     });
     return account ? toRecord(account) : null;
+  }
+
+  public async findUserBaseCurrency(userId: string): Promise<string | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { baseCurrency: true },
+    });
+    return user?.baseCurrency.trim() ?? null;
   }
 
   public async create(input: CreateAccountRecord): Promise<AccountRecord> {

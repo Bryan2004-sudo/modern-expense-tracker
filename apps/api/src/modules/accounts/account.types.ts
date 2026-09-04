@@ -6,6 +6,7 @@ export interface AccountRecord {
   name: string;
   normalizedName: string;
   type: AccountType;
+  currencyCode: string;
   openingBalance: string;
   isArchived: boolean;
   createdAt: Date;
@@ -21,6 +22,7 @@ export interface CreateAccountRecord {
   name: string;
   normalizedName: string;
   type: AccountType;
+  currencyCode: string;
   openingBalance: string;
 }
 

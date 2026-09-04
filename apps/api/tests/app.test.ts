@@ -9,6 +9,7 @@ const authenticated: RequestHandler = (req, _res, next) => {
     displayName: 'Portfolio Student',
     photoUrl: null,
     baseCurrency: 'PHP',
+    timeZone: 'Asia/Manila',
     createdAt: '2026-08-31T00:00:00.000Z',
   };
   next();

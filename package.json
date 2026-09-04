@@ -22,7 +22,9 @@
     "db:migrate": "pnpm --filter @expense-tracker/api prisma:migrate",
     "db:seed": "pnpm --filter @expense-tracker/api prisma:seed",
     "clean": "pnpm --filter @expense-tracker/contracts clean && pnpm --filter @expense-tracker/api clean && pnpm --filter @expense-tracker/web clean",
-    "verify:phase1": "bash scripts/verify-phase1.sh"
+    "verify:phase1": "bash scripts/verify-phase1.sh",
+    "db:verify-phase2": "pnpm --filter @expense-tracker/api prisma:verify-phase2",
+    "verify:phase2-foundation": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
     "@next/eslint-plugin-next": "15.5.2",

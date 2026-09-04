@@ -1,0 +1,2 @@
+-- RenameIndex
+ALTER INDEX "recurring_transaction_occurrences_recurring_transaction_id_sche" RENAME TO "recurring_transaction_occurrences_recurring_transaction_id__key";

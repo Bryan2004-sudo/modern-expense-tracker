@@ -1,7 +1,7 @@
 import type { ListTransactionsQuery, TransactionType } from '@expense-tracker/contracts';
 import Decimal from 'decimal.js';
-import { getPrisma } from '../../infrastructure/database/prisma';
 import type { Prisma } from '../../generated/prisma/client';
+import { getPrisma } from '../../infrastructure/database/prisma';
 import type {
   SaveTransactionRecord,
   TransactionRecord,
@@ -25,8 +25,8 @@ export interface TransactionRepository {
 }
 
 const transactionInclude = {
-  account: { select: { id: true, name: true, type: true } },
-  destinationAccount: { select: { id: true, name: true, type: true } },
+  account: { select: { id: true, name: true, type: true, currencyCode: true } },
+  destinationAccount: { select: { id: true, name: true, type: true, currencyCode: true } },
   category: { select: { id: true, name: true, type: true } },
 } as const;
 
@@ -38,6 +38,16 @@ function toRecord(transaction: {
   categoryId: string | null;
   type: TransactionType;
   amount: { toString(): string };
+  currencyCode: string;
+  baseCurrencyCode: string;
+  exchangeRateToBase: { toString(): string };
+  baseAmount: { toString(): string };
+  exchangeRateEffectiveOn: Date;
+  exchangeRateProvider: string;
+  destinationAmount: { toString(): string } | null;
+  destinationCurrencyCode: string | null;
+  destinationExchangeRateToBase: { toString(): string } | null;
+  destinationBaseAmount: { toString(): string } | null;
   occurredOn: Date;
   notes: string | null;
   createdAt: Date;
@@ -49,6 +59,24 @@ function toRecord(transaction: {
   return {
     ...transaction,
     amount: transaction.amount.toString(),
+    currencyCode: transaction.currencyCode.trim(),
+    baseCurrencyCode: transaction.baseCurrencyCode.trim(),
+    exchangeRateToBase: transaction.exchangeRateToBase.toString(),
+    baseAmount: transaction.baseAmount.toString(),
+    destinationAmount: transaction.destinationAmount?.toString() ?? null,
+    destinationCurrencyCode: transaction.destinationCurrencyCode?.trim() ?? null,
+    destinationExchangeRateToBase: transaction.destinationExchangeRateToBase?.toString() ?? null,
+    destinationBaseAmount: transaction.destinationBaseAmount?.toString() ?? null,
+    account: {
+      ...transaction.account,
+      currencyCode: transaction.account.currencyCode.trim(),
+    },
+    destinationAccount: transaction.destinationAccount
+      ? {
+          ...transaction.destinationAccount,
+          currencyCode: transaction.destinationAccount.currencyCode.trim(),
+        }
+      : null,
   };
 }
 
@@ -157,13 +185,13 @@ export class PrismaTransactionRepository implements TransactionRepository {
     const groups = await this.prisma.transaction.groupBy({
       by: ['type'],
       where: { userId, type: { in: ['INCOME', 'EXPENSE'] } },
-      _sum: { amount: true },
+      _sum: { baseAmount: true },
     });
 
     let income = new Decimal(0);
     let expense = new Decimal(0);
     for (const group of groups) {
-      const amount = new Decimal(group._sum.amount?.toString() ?? '0');
+      const amount = new Decimal(group._sum.baseAmount?.toString() ?? '0');
       if (group.type === 'INCOME') income = amount;
       if (group.type === 'EXPENSE') expense = amount;
     }

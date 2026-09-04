@@ -30,3 +30,7 @@ build-logs/
 .env.*.local
 !**/.env.example
 *.tsbuildinfo
+
+# Local repair backups and accidental nested workspace lockfiles
+.auth-hotfix-backup-*/
+apps/*/pnpm-lock.yaml

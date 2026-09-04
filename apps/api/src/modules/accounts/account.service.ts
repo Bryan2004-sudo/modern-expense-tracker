@@ -6,6 +6,7 @@ import type {
   UpdateAccountInput,
 } from '@expense-tracker/contracts';
 import Decimal from 'decimal.js';
+import { normalizeCurrencyCode } from '../../shared/currency/currency-conversion';
 import { AppError } from '../../shared/errors/app-error';
 import { cleanDisplayName, normalizeName } from '../../shared/utils/normalize-name';
 import type { AccountBalanceRecord, AccountRecord } from './account.types';
@@ -25,6 +26,7 @@ function toDto(account: AccountBalanceRecord): AccountDto {
     id: account.id,
     name: account.name,
     type: account.type,
+    currencyCode: account.currencyCode,
     openingBalance: asMoney(account.openingBalance),
     balance: asMoney(account.balance),
     isArchived: account.isArchived,
@@ -54,11 +56,17 @@ export class AccountService {
     const normalizedName = normalizeName(name);
     await this.assertUniqueName(userId, normalizedName);
 
+    const currencyCode = await this.repository.findUserBaseCurrency(userId);
+    if (!currencyCode) {
+      throw new AppError(404, 'USER_NOT_FOUND', 'The authenticated user profile was not found.');
+    }
+
     const created = await this.repository.create({
       userId,
       name,
       normalizedName,
       type: input.type,
+      currencyCode: normalizeCurrencyCode(currencyCode),
       openingBalance: storedOpeningBalance(input.type, input.openingBalance),
     });
 

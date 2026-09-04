@@ -12,6 +12,7 @@ function record(overrides: Partial<AccountRecord> = {}): AccountRecord {
     name: 'Credit Card',
     normalizedName: 'credit card',
     type: 'CREDIT_CARD',
+    currencyCode: 'PHP',
     openingBalance: '-5000.0000',
     isArchived: false,
     createdAt: new Date('2026-08-01T00:00:00.000Z'),
@@ -25,6 +26,7 @@ function repository(): jest.Mocked<AccountRepository> {
     findAllWithBalances: jest.fn(),
     findById: jest.fn(),
     findByNormalizedName: jest.fn(),
+    findUserBaseCurrency: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
     countTransactions: jest.fn(),
@@ -36,6 +38,7 @@ describe('AccountService', () => {
   it('stores credit-card opening debt as a negative balance', async () => {
     const mock = repository();
     mock.findByNormalizedName.mockResolvedValue(null);
+    mock.findUserBaseCurrency.mockResolvedValue('PHP');
     mock.create.mockResolvedValue(record());
     const service = new AccountService(mock);
 
@@ -46,7 +49,7 @@ describe('AccountService', () => {
     });
 
     expect(mock.create).toHaveBeenCalledWith(
-      expect.objectContaining({ openingBalance: '-5000.0000' }),
+      expect.objectContaining({ currencyCode: 'PHP', openingBalance: '-5000.0000' }),
     );
   });
 

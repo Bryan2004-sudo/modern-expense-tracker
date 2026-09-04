@@ -1,13 +1,18 @@
 import type { AuthenticatedUserDto } from '@expense-tracker/contracts';
-import { getPrisma } from '../../infrastructure/database/prisma';
 import type { VerifiedFirebaseIdentity } from '../../infrastructure/auth/firebase-admin';
+import { getPrisma } from '../../infrastructure/database/prisma';
 import { normalizeName } from '../../shared/utils/normalize-name';
 import { DEFAULT_CATEGORIES } from './default-categories';
+
+export interface NewUserDefaults {
+  currencyCode: string;
+  timeZone: string;
+}
 
 export interface UserRepository {
   synchronizeIdentity(
     identity: VerifiedFirebaseIdentity,
-    defaultCurrency: string,
+    defaults: NewUserDefaults,
   ): Promise<AuthenticatedUserDto>;
 }
 
@@ -17,6 +22,7 @@ function toDto(user: {
   displayName: string | null;
   photoUrl: string | null;
   baseCurrency: string;
+  timeZone: string;
   createdAt: Date;
 }): AuthenticatedUserDto {
   return {
@@ -25,6 +31,7 @@ function toDto(user: {
     displayName: user.displayName,
     photoUrl: user.photoUrl,
     baseCurrency: user.baseCurrency.trim(),
+    timeZone: user.timeZone,
     createdAt: user.createdAt.toISOString(),
   };
 }
@@ -34,7 +41,7 @@ export class PrismaUserRepository implements UserRepository {
 
   public async synchronizeIdentity(
     identity: VerifiedFirebaseIdentity,
-    defaultCurrency: string,
+    defaults: NewUserDefaults,
   ): Promise<AuthenticatedUserDto> {
     const user = await this.prisma.$transaction(async (transaction) => {
       const existingByUid = await transaction.user.findUnique({
@@ -75,7 +82,8 @@ export class PrismaUserRepository implements UserRepository {
           email: identity.email,
           displayName: identity.displayName,
           photoUrl: identity.photoUrl,
-          baseCurrency: defaultCurrency,
+          baseCurrency: defaults.currencyCode,
+          timeZone: defaults.timeZone,
           categories: {
             create: DEFAULT_CATEGORIES.map((category) => ({
               name: category.name,

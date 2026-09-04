@@ -1,3 +1,11 @@
 packages:
-  - 'apps/*'
-  - 'packages/*'
+  - apps/*
+  - packages/*
+
+ignoredBuiltDependencies:
+  - '@firebase/util'
+  - '@prisma/engines'
+  - esbuild
+  - prisma
+  - protobufjs
+  - sharp

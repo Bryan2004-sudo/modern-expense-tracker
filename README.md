@@ -1,10 +1,10 @@
 # Ledgerly — Modern Expense Tracker
 
-Ledgerly is a portfolio-grade expense tracker built to demonstrate a different stack from the HRSK Flutter/PHP project. This repository currently contains **Phase 1 only**: authentication, accounts, categories, transactions, filtering, and dashboard summaries.
+Ledgerly is a portfolio-grade expense tracker built to demonstrate a different stack from the HRSK Flutter/PHP project. Phase 1 is complete. This branch contains the **Phase 2 foundation checkpoint**: approved shared contracts, Prisma models, safe data migrations, and currency snapshot utilities. The Phase 2 feature APIs and pages are intentionally not enabled yet.
 
 > **Cost:** The source code, local tools, libraries, PostgreSQL, Prisma, Firebase development setup, and all Phase 1 functionality can be created and run without purchasing an API. Free cloud tiers can host a portfolio demo, subject to each provider's current limits.
 
-## Phase 1 scope
+## Completed Phase 1 scope
 
 - Firebase email/password and Google authentication
 - Firebase ID token verification in Express
@@ -17,7 +17,7 @@ Ledgerly is a portfolio-grade expense tracker built to demonstrate a different s
 - Strict Zod validation and one consistent API error shape
 - Backend service tests, Supertest API tests, and React component tests
 
-Not included yet: budgets, recurring transactions, charts, goals, exchange rates, OCR, AI, exports, dark mode, Swagger, or GitHub Actions. Those belong to later approved phases.
+The Phase 2 database foundation is now present, but budget, recurring, savings-goal, analytics, and live-rate application modules are not exposed yet. OCR, AI, exports, and dark mode remain Phase 3 work.
 
 ## Architecture in plain language
 
@@ -213,6 +213,20 @@ No Phase 1 feature calls a paid third-party API. Provider quotas and plan terms 
 - Referenced accounts/categories are archived rather than deleted.
 - Secrets and local paths are excluded through `.gitignore` and documented in `.env.example`.
 
-## Phase boundary
+## Phase 2 foundation checkpoint
 
-This build stops at Phase 1. Moving to Phase 2 should happen only after the app is configured against a real PostgreSQL database and Firebase project, the verification commands pass in the developer's environment, and the Phase 1 behavior is reviewed.
+The current branch stops after the database and contract foundation. See `PHASE2_FOUNDATION.md` and `apps/api/prisma/PHASE2_MIGRATION_RUNBOOK.md` before applying the migration.
+
+After migration, verify the database with:
+
+```bash
+pnpm db:verify-phase2
+```
+
+Then run:
+
+```bash
+pnpm verify:phase2-foundation
+```
+
+The next implementation increment is the official exchange-rate provider and cache. Budget, recurring, goal, analytics, and frontend modules remain paused until that foundation increment is reviewed.

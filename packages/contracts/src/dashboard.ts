@@ -5,6 +5,7 @@ export interface DashboardAccountBalanceDto {
   id: string;
   name: string;
   type: AccountType;
+  currencyCode: string;
   balance: string;
 }
 

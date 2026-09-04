@@ -7,6 +7,10 @@ export class UserService {
   public constructor(private readonly repository: UserRepository) {}
 
   public synchronize(identity: VerifiedFirebaseIdentity): Promise<AuthenticatedUserDto> {
-    return this.repository.synchronizeIdentity(identity, getEnvironment().DEFAULT_CURRENCY);
+    const environment = getEnvironment();
+    return this.repository.synchronizeIdentity(identity, {
+      currencyCode: environment.DEFAULT_CURRENCY,
+      timeZone: environment.DEFAULT_TIME_ZONE,
+    });
   }
 }
