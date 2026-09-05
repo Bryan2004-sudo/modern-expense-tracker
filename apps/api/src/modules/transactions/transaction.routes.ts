@@ -9,17 +9,19 @@ import { validate } from '../../middleware/validate';
 import { asyncHandler } from '../../shared/http/async-handler';
 import { PrismaAccountRepository } from '../accounts/account.repository';
 import { PrismaCategoryRepository } from '../categories/category.repository';
+import type { CurrencyServicePort } from '../currencies/currency.types';
 import { TransactionController } from './transaction.controller';
 import { PrismaTransactionRepository } from './transaction.repository';
 import { TransactionService } from './transaction.service';
 
-export function createTransactionRouter(): Router {
+export function createTransactionRouter(currencyService: CurrencyServicePort): Router {
   const router = Router();
   const controller = new TransactionController(
     new TransactionService(
       new PrismaTransactionRepository(),
       new PrismaAccountRepository(),
       new PrismaCategoryRepository(),
+      currencyService,
     ),
   );
 

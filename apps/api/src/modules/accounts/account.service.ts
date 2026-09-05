@@ -6,22 +6,38 @@ import type {
   UpdateAccountInput,
 } from '@expense-tracker/contracts';
 import Decimal from 'decimal.js';
-import { normalizeCurrencyCode } from '../../shared/currency/currency-conversion';
+import {
+  MONEY_DECIMAL_PLACES,
+  normalizeCurrencyCode,
+} from '../../shared/currency/currency-conversion';
 import { AppError } from '../../shared/errors/app-error';
+import { toIsoDate } from '../../shared/utils/date';
 import { cleanDisplayName, normalizeName } from '../../shared/utils/normalize-name';
-import type { AccountBalanceRecord, AccountRecord } from './account.types';
+import type { CurrencyServicePort, ResolvedExchangeRate } from '../currencies/currency.types';
 import type { AccountRepository } from './account.repository';
+import type { AccountBalanceRecord, AccountRecord } from './account.types';
 
 function asMoney(value: string): string {
-  return new Decimal(value).toFixed(4);
+  return new Decimal(value).toFixed(MONEY_DECIMAL_PLACES);
+}
+
+function applyRate(value: string, rate: string): string {
+  return new Decimal(value)
+    .times(rate)
+    .toDecimalPlaces(MONEY_DECIMAL_PLACES, Decimal.ROUND_HALF_UP)
+    .toFixed(MONEY_DECIMAL_PLACES);
 }
 
 function storedOpeningBalance(type: AccountType, value: string): string {
   const amount = new Decimal(value);
-  return (type === 'CREDIT_CARD' ? amount.abs().negated() : amount).toFixed(4);
+  return (type === 'CREDIT_CARD' ? amount.abs().negated() : amount).toFixed(MONEY_DECIMAL_PLACES);
 }
 
-function toDto(account: AccountBalanceRecord): AccountDto {
+function toDto(
+  account: AccountBalanceRecord,
+  baseCurrencyCode: string,
+  rate: ResolvedExchangeRate,
+): AccountDto {
   return {
     id: account.id,
     name: account.name,
@@ -29,6 +45,13 @@ function toDto(account: AccountBalanceRecord): AccountDto {
     currencyCode: account.currencyCode,
     openingBalance: asMoney(account.openingBalance),
     balance: asMoney(account.balance),
+    baseCurrencyCode,
+    baseOpeningBalance: applyRate(account.openingBalance, rate.rate),
+    baseBalance: applyRate(account.balance, rate.rate),
+    exchangeRateToBase: new Decimal(rate.rate).toFixed(12),
+    exchangeRateEffectiveOn: toIsoDate(rate.effectiveDate),
+    exchangeRateProvider: rate.provider,
+    exchangeRateStatus: rate.status,
     isArchived: account.isArchived,
     createdAt: account.createdAt.toISOString(),
     updatedAt: account.updatedAt.toISOString(),
@@ -36,19 +59,40 @@ function toDto(account: AccountBalanceRecord): AccountDto {
 }
 
 export class AccountService {
-  public constructor(private readonly repository: AccountRepository) {}
+  public constructor(
+    private readonly repository: AccountRepository,
+    private readonly currencyService: CurrencyServicePort,
+  ) {}
 
   public async list(userId: string, includeArchived: boolean): Promise<AccountDto[]> {
-    return (await this.repository.findAllWithBalances(userId, includeArchived)).map(toDto);
+    const [accounts, baseCurrencyCode] = await Promise.all([
+      this.repository.findAllWithBalances(userId, includeArchived),
+      this.requireBaseCurrency(userId),
+    ]);
+    const rateByCurrency = new Map<string, Promise<ResolvedExchangeRate>>();
+
+    return Promise.all(
+      accounts.map(async (account) => {
+        let rate = rateByCurrency.get(account.currencyCode);
+        if (!rate) {
+          rate = this.currencyService.getRate(account.currencyCode, baseCurrencyCode);
+          rateByCurrency.set(account.currencyCode, rate);
+        }
+        return toDto(account, baseCurrencyCode, await rate);
+      }),
+    );
   }
 
   public async get(userId: string, id: string): Promise<AccountDto> {
-    const account = await this.requireAccount(userId, id);
-    const balanced = (await this.repository.findAllWithBalances(userId, true)).find(
-      (item) => item.id === account.id,
-    );
+    const [account, baseCurrencyCode, accounts] = await Promise.all([
+      this.requireAccount(userId, id),
+      this.requireBaseCurrency(userId),
+      this.repository.findAllWithBalances(userId, true),
+    ]);
+    const balanced = accounts.find((item) => item.id === account.id);
     if (!balanced) throw this.notFound();
-    return toDto(balanced);
+    const rate = await this.currencyService.getRate(account.currencyCode, baseCurrencyCode);
+    return toDto(balanced, baseCurrencyCode, rate);
   }
 
   public async create(userId: string, input: CreateAccountInput): Promise<AccountDto> {
@@ -56,21 +100,25 @@ export class AccountService {
     const normalizedName = normalizeName(name);
     await this.assertUniqueName(userId, normalizedName);
 
-    const currencyCode = await this.repository.findUserBaseCurrency(userId);
-    if (!currencyCode) {
-      throw new AppError(404, 'USER_NOT_FOUND', 'The authenticated user profile was not found.');
-    }
+    const baseCurrencyCode = await this.requireBaseCurrency(userId);
+    const currencyCode = await this.currencyService.assertSupportedCurrency(
+      input.currencyCode ?? baseCurrencyCode,
+    );
 
+    // Prime the official-rate cache before storing a foreign-currency account.
+    // This prevents an account from being created when its balance cannot be
+    // represented on the base-currency dashboard.
+    const rate = await this.currencyService.getRate(currencyCode, baseCurrencyCode);
     const created = await this.repository.create({
       userId,
       name,
       normalizedName,
       type: input.type,
-      currencyCode: normalizeCurrencyCode(currencyCode),
+      currencyCode,
       openingBalance: storedOpeningBalance(input.type, input.openingBalance),
     });
 
-    return toDto({ ...created, balance: created.openingBalance });
+    return toDto({ ...created, balance: created.openingBalance }, baseCurrencyCode, rate);
   }
 
   public async update(userId: string, id: string, input: UpdateAccountInput): Promise<AccountDto> {
@@ -82,6 +130,17 @@ export class AccountService {
       openingBalance?: string;
       isArchived?: boolean;
     } = {};
+
+    if (
+      input.currencyCode !== undefined &&
+      normalizeCurrencyCode(input.currencyCode) !== current.currencyCode
+    ) {
+      throw new AppError(
+        409,
+        'ACCOUNT_CURRENCY_LOCKED',
+        'An account currency cannot be changed after the account is created.',
+      );
+    }
 
     if (input.name !== undefined) {
       const name = cleanDisplayName(input.name);
@@ -128,6 +187,14 @@ export class AccountService {
 
     await this.repository.delete(userId, id);
     return { id, disposition: 'deleted' };
+  }
+
+  private async requireBaseCurrency(userId: string): Promise<string> {
+    const currencyCode = await this.repository.findUserBaseCurrency(userId);
+    if (!currencyCode) {
+      throw new AppError(404, 'USER_NOT_FOUND', 'The authenticated user profile was not found.');
+    }
+    return normalizeCurrencyCode(currencyCode);
   }
 
   private async requireAccount(userId: string, id: string): Promise<AccountRecord> {

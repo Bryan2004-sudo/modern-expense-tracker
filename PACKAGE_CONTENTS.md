@@ -1,8 +1,8 @@
 # Package Contents
 
-This source-only Phase 1 handoff contains **131 files**.
+This source-only Phase 2 currency checkpoint contains **180 files**.
 
-Generated dependencies and build output are intentionally excluded. Run `pnpm install` to restore dependencies and regenerate Prisma.
+Generated dependencies and build output are intentionally excluded. Run `pnpm install` to restore dependencies and generate the Prisma client. Real `.env` files, Firebase private credentials, PostgreSQL backups, `.git`, `node_modules`, `.next`, `dist`, and coverage output are not included.
 
 - `.editorconfig`
 - `.env.example`
@@ -12,20 +12,32 @@ Generated dependencies and build output are intentionally excluded. Run `pnpm in
 - `.prettierignore`
 - `.prettierrc.json`
 - `CLEAN_COPY_VERIFICATION.md`
+- `PACKAGE_CONTENTS.md`
 - `PHASE1_VERIFICATION.md`
+- `PHASE2_CURRENCY.md`
+- `PHASE2_FOUNDATION.md`
 - `README.md`
 - `SOURCE_SAFETY_SCAN.md`
 - `apps/api/.env.example`
 - `apps/api/jest.config.cjs`
 - `apps/api/package.json`
-- `apps/api/prisma.config.ts`
+- `apps/api/prisma/PHASE2_MIGRATION_RUNBOOK.md`
 - `apps/api/prisma/migrations/20260831000000_phase_1_initial/migration.sql`
+- `apps/api/prisma/migrations/20260831114802_expense_tracker/migration.sql`
+- `apps/api/prisma/migrations/20260902090000_phase_2_expand/migration.sql`
+- `apps/api/prisma/migrations/20260902091000_phase_2_backfill/migration.sql`
+- `apps/api/prisma/migrations/20260902092000_phase_2_contract/migration.sql`
 - `apps/api/prisma/migrations/migration_lock.toml`
 - `apps/api/prisma/schema.prisma`
 - `apps/api/prisma/seed.ts`
+- `apps/api/prisma/verify-phase2-foundation.ts`
+- `apps/api/prisma.config.ts`
 - `apps/api/src/app.ts`
 - `apps/api/src/config/environment.ts`
 - `apps/api/src/infrastructure/auth/firebase-admin.ts`
+- `apps/api/src/infrastructure/currency/exchange-rate-provider.ts`
+- `apps/api/src/infrastructure/currency/fallback-currencies.ts`
+- `apps/api/src/infrastructure/currency/frankfurter.provider.ts`
 - `apps/api/src/infrastructure/database/prisma.ts`
 - `apps/api/src/middleware/authenticate.ts`
 - `apps/api/src/middleware/error-handler.ts`
@@ -47,6 +59,12 @@ Generated dependencies and build output are intentionally excluded. Run `pnpm in
 - `apps/api/src/modules/categories/category.routes.ts`
 - `apps/api/src/modules/categories/category.service.ts`
 - `apps/api/src/modules/categories/category.types.ts`
+- `apps/api/src/modules/currencies/currency.controller.ts`
+- `apps/api/src/modules/currencies/currency.factory.ts`
+- `apps/api/src/modules/currencies/currency.routes.ts`
+- `apps/api/src/modules/currencies/currency.service.ts`
+- `apps/api/src/modules/currencies/currency.types.ts`
+- `apps/api/src/modules/currencies/exchange-rate.repository.ts`
 - `apps/api/src/modules/dashboard/dashboard.controller.ts`
 - `apps/api/src/modules/dashboard/dashboard.routes.ts`
 - `apps/api/src/modules/dashboard/dashboard.service.ts`
@@ -56,6 +74,7 @@ Generated dependencies and build output are intentionally excluded. Run `pnpm in
 - `apps/api/src/modules/transactions/transaction.service.ts`
 - `apps/api/src/modules/transactions/transaction.types.ts`
 - `apps/api/src/server.ts`
+- `apps/api/src/shared/currency/currency-conversion.ts`
 - `apps/api/src/shared/errors/app-error.ts`
 - `apps/api/src/shared/http/async-handler.ts`
 - `apps/api/src/shared/http/respond.ts`
@@ -64,6 +83,14 @@ Generated dependencies and build output are intentionally excluded. Run `pnpm in
 - `apps/api/src/types/express.d.ts`
 - `apps/api/tests/account.service.test.ts`
 - `apps/api/tests/app.test.ts`
+- `apps/api/tests/currency-conversion.test.ts`
+- `apps/api/tests/currency.routes.test.ts`
+- `apps/api/tests/currency.service.test.ts`
+- `apps/api/tests/dashboard.service.test.ts`
+- `apps/api/tests/frankfurter.provider.test.ts`
+- `apps/api/tests/helpers/currency-service.mock.ts`
+- `apps/api/tests/phase2-contracts.test.ts`
+- `apps/api/tests/phase2-migrations.test.ts`
 - `apps/api/tests/transaction.service.test.ts`
 - `apps/api/tsconfig.build.json`
 - `apps/api/tsconfig.json`
@@ -92,28 +119,41 @@ Generated dependencies and build output are intentionally excluded. Run `pnpm in
 - `apps/web/src/components/ui/field.tsx`
 - `apps/web/src/components/ui/input.tsx`
 - `apps/web/src/components/ui/modal.tsx`
+- `apps/web/src/components/ui/money-amount.test.tsx`
+- `apps/web/src/components/ui/money-amount.tsx`
 - `apps/web/src/components/ui/select.tsx`
 - `apps/web/src/components/ui/status.tsx`
 - `apps/web/src/components/ui/textarea.tsx`
 - `apps/web/src/contexts/auth-context.tsx`
 - `apps/web/src/features/accounts/api/accounts.ts`
+- `apps/web/src/features/accounts/components/account-form.test.tsx`
 - `apps/web/src/features/accounts/components/account-form.tsx`
 - `apps/web/src/features/accounts/hooks/use-accounts.ts`
+- `apps/web/src/features/auth/api/profile.ts`
 - `apps/web/src/features/auth/components/auth-form.tsx`
+- `apps/web/src/features/auth/hooks/use-profile.ts`
 - `apps/web/src/features/categories/api/categories.ts`
 - `apps/web/src/features/categories/components/category-form.tsx`
 - `apps/web/src/features/categories/hooks/use-categories.ts`
+- `apps/web/src/features/currencies/api/currencies.ts`
+- `apps/web/src/features/currencies/components/currency-conversion-preview.tsx`
+- `apps/web/src/features/currencies/components/currency-select.tsx`
+- `apps/web/src/features/currencies/components/exchange-rate-note.test.tsx`
+- `apps/web/src/features/currencies/components/exchange-rate-note.tsx`
+- `apps/web/src/features/currencies/hooks/use-currencies.ts`
 - `apps/web/src/features/dashboard/api/dashboard.ts`
 - `apps/web/src/features/dashboard/components/summary-card.test.tsx`
 - `apps/web/src/features/dashboard/components/summary-card.tsx`
 - `apps/web/src/features/dashboard/hooks/use-dashboard.ts`
 - `apps/web/src/features/shared/query-keys.ts`
 - `apps/web/src/features/transactions/api/transactions.ts`
+- `apps/web/src/features/transactions/components/transaction-amount.tsx`
 - `apps/web/src/features/transactions/components/transaction-form.test.tsx`
 - `apps/web/src/features/transactions/components/transaction-form.tsx`
 - `apps/web/src/features/transactions/hooks/use-transactions.ts`
 - `apps/web/src/lib/api/http-client.ts`
 - `apps/web/src/lib/firebase/client.ts`
+- `apps/web/src/lib/hooks/use-debounced-value.ts`
 - `apps/web/src/lib/query/query-client.ts`
 - `apps/web/src/lib/utils/cn.ts`
 - `apps/web/src/lib/utils/format.ts`
@@ -123,15 +163,24 @@ Generated dependencies and build output are intentionally excluded. Run `pnpm in
 - `package.json`
 - `packages/contracts/package.json`
 - `packages/contracts/src/account.ts`
+- `packages/contracts/src/analytics.ts`
 - `packages/contracts/src/auth.ts`
+- `packages/contracts/src/budget.ts`
 - `packages/contracts/src/category.ts`
 - `packages/contracts/src/common.ts`
+- `packages/contracts/src/currency.ts`
 - `packages/contracts/src/dashboard.ts`
 - `packages/contracts/src/index.ts`
+- `packages/contracts/src/recurring-transaction.ts`
+- `packages/contracts/src/savings-goal.ts`
 - `packages/contracts/src/transaction.ts`
+- `packages/contracts/src/user-preference.ts`
 - `packages/contracts/tsconfig.build.json`
 - `packages/contracts/tsconfig.json`
+- `pnpm-lock.yaml`
 - `pnpm-workspace.yaml`
+- `scripts/check-firebase-config.ps1`
+- `scripts/set-firebase-admin-from-json.ps1`
 - `scripts/verify-phase1.sh`
 - `scripts/write-verification-report.mjs`
 - `tsconfig.base.json`

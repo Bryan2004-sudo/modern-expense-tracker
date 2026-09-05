@@ -27,6 +27,11 @@ const environmentSchema = z.object({
       }
     }, 'DEFAULT_TIME_ZONE must be a valid IANA time zone such as Asia/Manila.')
     .default('UTC'),
+  EXCHANGE_RATE_API_URL: z.string().url().default('https://api.frankfurter.dev/v2'),
+  EXCHANGE_RATE_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(8000),
+  EXCHANGE_RATE_CACHE_TTL_MINUTES: z.coerce.number().int().min(1).max(1440).default(720),
+  EXCHANGE_RATE_STALE_AFTER_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+  CURRENCY_LIST_CACHE_TTL_MINUTES: z.coerce.number().int().min(1).max(10080).default(1440),
   FIREBASE_PROJECT_ID: z.string().optional(),
   FIREBASE_CLIENT_EMAIL: z.string().email().optional(),
   FIREBASE_PRIVATE_KEY: z.string().optional(),

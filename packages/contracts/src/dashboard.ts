@@ -1,4 +1,5 @@
 import type { AccountType } from './account';
+import type { ExchangeRateStatus } from './currency';
 import type { TransactionDto } from './transaction';
 
 export interface DashboardAccountBalanceDto {
@@ -7,6 +8,12 @@ export interface DashboardAccountBalanceDto {
   type: AccountType;
   currencyCode: string;
   balance: string;
+  baseCurrencyCode: string;
+  baseBalance: string;
+  exchangeRateToBase: string;
+  exchangeRateEffectiveOn: string;
+  exchangeRateProvider: string;
+  exchangeRateStatus: ExchangeRateStatus;
 }
 
 export interface DashboardSummaryDto {

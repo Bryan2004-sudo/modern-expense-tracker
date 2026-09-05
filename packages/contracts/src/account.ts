@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import { optionalBooleanQuerySchema, signedMoneySchema, uuidSchema } from './common';
+import {
+  currencyCodeSchema,
+  optionalBooleanQuerySchema,
+  signedMoneySchema,
+  uuidSchema,
+} from './common';
+import type { ExchangeRateStatus } from './currency';
 
 export const ACCOUNT_TYPES = ['CASH', 'BANK', 'E_WALLET', 'CREDIT_CARD'] as const;
 export const accountTypeSchema = z.enum(ACCOUNT_TYPES);
@@ -13,12 +19,10 @@ export const listAccountsQuerySchema = z.object({
 });
 export type ListAccountsQuery = z.infer<typeof listAccountsQuerySchema>;
 
-// Phase 2 foundation keeps account creation backward-compatible. The currency
-// is assigned from the authenticated user's base currency until the dedicated
-// multi-currency account UI and rate service are enabled in the next increment.
 export const createAccountSchema = z.object({
   name: z.string().trim().min(1, 'Account name is required.').max(80),
   type: accountTypeSchema,
+  currencyCode: currencyCodeSchema.optional(),
   openingBalance: signedMoneySchema.default('0'),
 });
 export type CreateAccountInput = z.infer<typeof createAccountSchema>;
@@ -27,6 +31,7 @@ export const updateAccountSchema = z
   .object({
     name: z.string().trim().min(1).max(80).optional(),
     type: accountTypeSchema.optional(),
+    currencyCode: currencyCodeSchema.optional(),
     openingBalance: signedMoneySchema.optional(),
     isArchived: z.boolean().optional(),
   })
@@ -40,6 +45,13 @@ export interface AccountDto {
   currencyCode: string;
   openingBalance: string;
   balance: string;
+  baseCurrencyCode: string;
+  baseOpeningBalance: string;
+  baseBalance: string;
+  exchangeRateToBase: string;
+  exchangeRateEffectiveOn: string;
+  exchangeRateProvider: string;
+  exchangeRateStatus: ExchangeRateStatus;
   isArchived: boolean;
   createdAt: string;
   updatedAt: string;

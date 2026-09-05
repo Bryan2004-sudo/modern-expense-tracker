@@ -1,3 +1,5 @@
+import type { CurrencyConversionRequest } from '@/features/currencies/api/currencies';
+
 export const queryKeys = {
   profile: ['profile'] as const,
   accounts: (includeArchived: boolean) => ['accounts', { includeArchived }] as const,
@@ -5,4 +7,7 @@ export const queryKeys = {
     ['categories', { includeArchived, type }] as const,
   transactions: (filters: object) => ['transactions', filters] as const,
   dashboard: ['dashboard'] as const,
+  currencies: ['currencies'] as const,
+  currencyConversion: (input: CurrencyConversionRequest | null) =>
+    ['currency-conversion', input] as const,
 };

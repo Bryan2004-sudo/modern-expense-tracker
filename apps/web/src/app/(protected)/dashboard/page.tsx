@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { MoneyAmount } from '@/components/ui/money-amount';
 import { EmptyState, LoadingState, Notice } from '@/components/ui/status';
+import { ExchangeRateNote } from '@/features/currencies/components/exchange-rate-note';
 import { SummaryCard } from '@/features/dashboard/components/summary-card';
 import { useDashboard } from '@/features/dashboard/hooks/use-dashboard';
+import { TransactionAmount } from '@/features/transactions/components/transaction-amount';
 import { accountTypeLabel, formatDate } from '@/lib/utils/format';
 
 export default function DashboardPage() {
@@ -38,7 +40,7 @@ export default function DashboardPage() {
             Financial dashboard
           </h1>
           <p className="mt-2 text-sm text-slate-500">
-            All-time totals across your active accounts.
+            All-time totals converted to your {data.currency} base currency.
           </p>
         </div>
         <Link href="/transactions?new=true">
@@ -54,14 +56,14 @@ export default function DashboardPage() {
           currency={data.currency}
           icon={WalletCards}
           label="Total balance"
-          supportingText="Active accounts combined"
+          supportingText="Active accounts converted to base currency"
         />
         <SummaryCard
           amount={data.totalIncome}
           currency={data.currency}
           icon={ArrowUpRight}
           label="Total income"
-          supportingText="Transfers are excluded"
+          supportingText="Historical snapshots; transfers excluded"
           tone="income"
         />
         <SummaryCard
@@ -69,7 +71,7 @@ export default function DashboardPage() {
           currency={data.currency}
           icon={ArrowDownRight}
           label="Total expenses"
-          supportingText="Transfers are excluded"
+          supportingText="Historical snapshots; transfers excluded"
           tone="expense"
         />
         <SummaryCard
@@ -87,7 +89,7 @@ export default function DashboardPage() {
             <div>
               <h2 className="text-lg font-black text-slate-950">Account balances</h2>
               <p className="mt-1 text-sm text-slate-500">
-                Opening balance plus transaction activity.
+                Native balances with their current {data.currency} equivalents.
               </p>
             </div>
             <Link
@@ -109,22 +111,50 @@ export default function DashboardPage() {
                 }
               />
             ) : (
-              data.accountBalances.map((account) => (
-                <div
-                  className="flex items-center justify-between gap-4 rounded-2xl border border-slate-100 p-4"
-                  key={account.id}
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-bold text-slate-800">{account.name}</p>
-                    <p className="text-xs text-slate-500">{accountTypeLabel(account.type)}</p>
+              data.accountBalances.map((account) => {
+                const foreignCurrency = account.currencyCode !== account.baseCurrencyCode;
+
+                return (
+                  <div className="rounded-2xl border border-slate-100 p-4" key={account.id}>
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="truncate font-bold text-slate-800">{account.name}</p>
+                          <Badge>{account.currencyCode}</Badge>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {accountTypeLabel(account.type)}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <MoneyAmount
+                          className="font-black text-slate-900"
+                          currency={account.currencyCode}
+                          value={account.balance}
+                        />
+                        {foreignCurrency ? (
+                          <p className="mt-1 text-xs text-slate-500">
+                            ≈{' '}
+                            <MoneyAmount
+                              currency={account.baseCurrencyCode}
+                              value={account.baseBalance}
+                            />
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                    {foreignCurrency ? (
+                      <ExchangeRateNote
+                        className="mt-3"
+                        compact
+                        effectiveDate={account.exchangeRateEffectiveOn}
+                        provider={account.exchangeRateProvider}
+                        status={account.exchangeRateStatus}
+                      />
+                    ) : null}
                   </div>
-                  <MoneyAmount
-                    className="shrink-0 font-black text-slate-900"
-                    currency={data.currency}
-                    value={account.balance}
-                  />
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         </Card>
@@ -133,7 +163,9 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-black text-slate-950">Recent transactions</h2>
-              <p className="mt-1 text-sm text-slate-500">Your five most recent records.</p>
+              <p className="mt-1 text-sm text-slate-500">
+                Original amounts with historical base-value snapshots.
+              </p>
             </div>
             <Link
               className="text-sm font-bold text-brand-700 hover:text-brand-800"
@@ -157,12 +189,7 @@ export default function DashboardPage() {
                       : transaction.type === 'EXPENSE'
                         ? 'expense'
                         : 'transfer';
-                  const sign =
-                    transaction.type === 'INCOME'
-                      ? 'positive'
-                      : transaction.type === 'EXPENSE'
-                        ? 'negative'
-                        : 'none';
+
                   return (
                     <div
                       className="flex items-center justify-between gap-4 rounded-2xl px-2 py-3 hover:bg-slate-50"
@@ -176,18 +203,17 @@ export default function DashboardPage() {
                           <Badge tone={tone}>{transaction.type}</Badge>
                         </div>
                         <p className="mt-1 truncate text-xs text-slate-500">
-                          {transaction.account.name}
+                          {transaction.account.name} ({transaction.currencyCode})
                           {transaction.destinationAccount
-                            ? ` → ${transaction.destinationAccount.name}`
+                            ? ` → ${transaction.destinationAccount.name} (${transaction.destinationCurrencyCode})`
                             : ''}{' '}
                           · {formatDate(transaction.occurredOn)}
                         </p>
                       </div>
-                      <MoneyAmount
-                        className="shrink-0 font-black text-slate-900"
-                        currency={data.currency}
-                        sign={sign}
-                        value={transaction.amount}
+                      <TransactionAmount
+                        className="shrink-0"
+                        showBaseEquivalent
+                        transaction={transaction}
                       />
                     </div>
                   );

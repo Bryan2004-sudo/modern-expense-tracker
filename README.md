@@ -1,23 +1,38 @@
 # Ledgerly — Modern Expense Tracker
 
-Ledgerly is a portfolio-grade expense tracker built to demonstrate a different stack from the HRSK Flutter/PHP project. Phase 1 is complete. This branch contains the **Phase 2 foundation checkpoint**: approved shared contracts, Prisma models, safe data migrations, and currency snapshot utilities. The Phase 2 feature APIs and pages are intentionally not enabled yet.
+Ledgerly is a portfolio-grade expense tracker built with Next.js, Express, PostgreSQL, Prisma, Firebase Authentication, React Query, and Zustand. Phase 1 is complete, and this branch contains the verified Phase 2 database foundation plus the **multi-currency and exchange-rate checkpoint**.
 
-> **Cost:** The source code, local tools, libraries, PostgreSQL, Prisma, Firebase development setup, and all Phase 1 functionality can be created and run without purchasing an API. Free cloud tiers can host a portfolio demo, subject to each provider's current limits.
+> **Cost:** The project can be created and run locally without purchasing an API or database. The default exchange-rate provider requires no API key. Free cloud tiers can host a portfolio demonstration, subject to each provider's current limits.
 
-## Completed Phase 1 scope
+## Current capabilities
+
+### Phase 1
 
 - Firebase email/password and Google authentication
-- Firebase ID token verification in Express
-- Protected application routes and user-owned data
+- Protected routes and user-owned financial data
 - Cash, bank, e-wallet, and credit-card accounts
 - Default and custom categories
 - Income, expense, and account-transfer CRUD
 - Date, category, account, type, note, and amount filters
-- Total balance, total income, total expenses, and net cash flow
-- Strict Zod validation and one consistent API error shape
-- Backend service tests, Supertest API tests, and React component tests
+- Dashboard totals and negative-money styling
+- Zod validation, consistent API errors, tests, and strict TypeScript
 
-The Phase 2 database foundation is now present, but budget, recurring, savings-goal, analytics, and live-rate application modules are not exposed yet. OCR, AI, exports, and dark mode remain Phase 3 work.
+### Phase 2 currency checkpoint
+
+- One immutable ISO currency per account
+- Daily/reference exchange rates through a server-side provider adapter
+- PostgreSQL exchange-rate cache and outage fallback
+- `LATEST`, `CACHED`, and `STALE` rate states
+- Historical exchange-rate snapshots on transactions
+- Cross-currency income, expenses, and transfers
+- Native account balances plus base-currency equivalents
+- Dashboard total balance converted using current rates
+- Historical income and expense totals using stored snapshots
+- Currency selectors, conversion previews, rate dates, and status labels
+
+The Phase 2 schema also contains approved foundation tables for budgets, recurring transactions, savings goals, and analytics. Their API modules and pages are intentionally not active yet. OCR, AI insights, report exports, and dark mode remain Phase 3 work.
+
+See `PHASE2_CURRENCY.md` for the complete currency design and manual test plan.
 
 ## Architecture in plain language
 
@@ -28,18 +43,30 @@ Browser / Next.js
       ▼
 Express route
       ▼
-Validation middleware (Zod)
+Zod validation middleware
       ▼
-Controller — translates HTTP requests/responses
+Controller — translates HTTP input/output
       ▼
-Service — owns the business rules
+Service — owns business and conversion rules
       ▼
-Repository — performs Prisma database queries
+Repository — performs Prisma queries
       ▼
 PostgreSQL
 ```
 
-The important separation is that a **route does not calculate balances or query Prisma directly**. The service checks ownership, archived records, transaction shape, and category compatibility. The repository only handles data access.
+For exchange rates:
+
+```text
+Next.js
+  ▼
+Express currency API
+  ▼
+CurrencyService
+  ├── PostgreSQL ExchangeRate cache
+  └── Frankfurter provider adapter
+```
+
+The frontend never calls the external provider directly. Routes do not calculate balances or query Prisma directly.
 
 ## Project structure
 
@@ -49,13 +76,22 @@ apps/api                 Express REST API and Prisma schema
 packages/contracts       Shared Zod schemas and TypeScript DTOs
 ```
 
-Shared contracts prevent the frontend and backend from quietly disagreeing about fields such as `amount`, `occurredOn`, or `destinationAccountId`. The API still validates every request independently; browser validation is never treated as security.
+Important currency areas:
 
-## Money and transfer rules
+```text
+apps/api/src/infrastructure/currency
+apps/api/src/modules/currencies
+apps/api/src/modules/accounts
+apps/api/src/modules/transactions
+apps/api/src/modules/dashboard
+apps/web/src/features/currencies
+```
 
-Money is sent through JSON as a string, for example `"1250.50"`, and stored as PostgreSQL `DECIMAL(19,4)`. This avoids JavaScript floating-point mistakes.
+## Money and currency rules
 
-Balances are derived instead of stored:
+Money is sent through JSON as a string such as `"1250.50"` and stored as PostgreSQL `DECIMAL`, avoiding JavaScript floating-point errors.
+
+Balances remain derived:
 
 ```text
 opening balance
@@ -63,19 +99,21 @@ opening balance
 - expense
 - outgoing transfers
 + incoming transfers
-= current balance
+= current native balance
 ```
 
-A transfer is neither income nor expense. For example, moving PHP 2,000 from a bank to an e-wallet changes both account balances but does not inflate dashboard income or expenses.
+A transfer is neither income nor expense. Cross-currency transfers store the source amount, destination amount, both currency codes, both exchange rates to the user base currency, and one equal base value on both sides.
 
-Credit-card debt is negative internally. The form accepts a positive outstanding amount and the service converts it to a negative opening balance.
+Current dashboard balances use the latest available official rate. Historical transactions and reports use the saved rate snapshot from the transaction date, so old reports do not change when today's rate changes.
+
+Credit-card debt is negative internally. The form accepts a positive outstanding balance and stores it as debt.
 
 ## Prerequisites
 
 - Node.js 20 or newer
-- pnpm 10
-- PostgreSQL 15 or newer for local development
-- A free Firebase project with Email/Password and Google sign-in enabled
+- pnpm 10.15.0
+- PostgreSQL 15 or newer
+- A Firebase project with Email/Password and Google sign-in enabled
 
 ## Local setup
 
@@ -88,11 +126,7 @@ corepack enable
 pnpm install
 ```
 
-The post-install command builds the shared contracts and generates the Prisma client.
-
-### 2. Create a local PostgreSQL database
-
-Using `psql`:
+### 2. Create PostgreSQL
 
 ```sql
 CREATE DATABASE expense_tracker;
@@ -104,9 +138,17 @@ CREATE DATABASE expense_tracker;
 cp apps/api/.env.example apps/api/.env
 ```
 
-Set `DATABASE_URL` to your PostgreSQL connection. In Firebase Console, create a service-account key and copy its project ID, client email, and private key into `apps/api/.env`.
+Set your PostgreSQL and Firebase Admin values. Keep the exchange-rate defaults unless you are deliberately changing providers or cache timing:
 
-Never commit the real `.env` file or service-account JSON.
+```env
+EXCHANGE_RATE_API_URL="https://api.frankfurter.dev/v2"
+EXCHANGE_RATE_TIMEOUT_MS=8000
+EXCHANGE_RATE_CACHE_TTL_MINUTES=720
+EXCHANGE_RATE_STALE_AFTER_DAYS=7
+CURRENCY_LIST_CACHE_TTL_MINUTES=1440
+```
+
+Never commit `apps/api/.env` or a Firebase service-account JSON file.
 
 ### 4. Configure the frontend
 
@@ -114,22 +156,18 @@ Never commit the real `.env` file or service-account JSON.
 cp apps/web/.env.example apps/web/.env.local
 ```
 
-In Firebase Console, add a Web App and copy its public Firebase config values into `apps/web/.env.local`. Enable these sign-in providers:
+Add the public Firebase Web App values. Enable Email/Password and Google under Firebase Authentication.
 
-```text
-Authentication → Sign-in method → Email/Password
-Authentication → Sign-in method → Google
-```
-
-### 5. Apply the database migration
+### 5. Apply migrations for a new database
 
 ```bash
 pnpm db:migrate
+pnpm db:verify-phase2
 ```
 
-The migration creates the tables, indexes, foreign keys, and PostgreSQL checks that prevent invalid transaction shapes.
+For a database that already completed the Phase 2 foundation migration, the currency checkpoint requires **no new migration**. Do not create a migration name and do not use `prisma db push`.
 
-### 6. Start both applications
+### 6. Start Ledgerly
 
 ```bash
 pnpm dev
@@ -138,20 +176,27 @@ pnpm dev
 Open:
 
 ```text
-Frontend: http://localhost:3000
-API health check: http://localhost:4000/health
+Frontend:        http://localhost:3000
+API health:      http://localhost:4000/health
 ```
 
-## Verification commands
+## Verification
 
 ```bash
+pnpm format:check
 pnpm lint
 pnpm typecheck
 pnpm test
 pnpm build
 ```
 
-Database and live Firebase sign-in require your own free credentials. The automated test suite uses mocks for those boundaries so core business rules can be tested without committing secrets.
+Or run the complete currency checkpoint gate:
+
+```bash
+pnpm verify:phase2-currency
+```
+
+The automated suite mocks provider and Firebase boundaries. Manual testing with your local PostgreSQL and Firebase configuration is still required before tagging the checkpoint.
 
 ## Main API endpoints
 
@@ -160,6 +205,9 @@ All `/api/v1` routes require `Authorization: Bearer <firebase-id-token>`.
 ```text
 GET    /health
 GET    /api/v1/auth/me
+GET    /api/v1/currencies
+GET    /api/v1/exchange-rates?base=PHP&quotes=USD,EUR
+GET    /api/v1/exchange-rates/convert?amount=100&source=USD&target=PHP
 GET    /api/v1/dashboard
 GET    /api/v1/accounts
 POST   /api/v1/accounts
@@ -184,49 +232,38 @@ DELETE /api/v1/transactions/:id
 {
   "success": false,
   "error": {
-    "code": "CATEGORY_TYPE_MISMATCH",
-    "message": "An expense transaction requires an expense category."
+    "code": "EXCHANGE_RATE_UNAVAILABLE",
+    "message": "No official or cached USD/PHP exchange rate is currently available."
   },
   "requestId": "f472ea0d-bb4a-487a-a6ef-b6765a41b4ed"
 }
 ```
 
-The request ID is also returned in the `X-Request-Id` header, which makes production errors easier to trace.
+The request ID is also returned in `X-Request-Id` for production diagnostics.
+
+## Security and privacy
+
+- Passwords never enter PostgreSQL or Express; Firebase owns them.
+- Express verifies the Firebase ID token on every protected request.
+- User IDs come from the verified identity, never from request bodies.
+- Accounts, categories, and transactions are scoped to the authenticated user.
+- Only currency codes and requested dates are sent to the exchange-rate provider.
+- Account names, balances, notes, emails, and Firebase tokens are never sent to the rate provider.
+- No fallback path silently assumes two different currencies have a 1:1 rate.
+- Real environment files, generated clients, dependencies, build output, and local backups are ignored by Git.
 
 ## Free portfolio deployment plan
 
 ```text
-Frontend       Vercel free-tier project
-Express API    Render free-tier web service
-PostgreSQL     Neon free-tier database
-Authentication Firebase free-tier project
+Frontend        Vercel free-tier project
+Express API     Render free-tier service
+PostgreSQL      Neon free-tier database
+Authentication  Firebase free-tier project
+Exchange rates  Frankfurter daily/reference API
 ```
 
-No Phase 1 feature calls a paid third-party API. Provider quotas and plan terms can change, so check them again when deploying. A custom domain is optional; the platform URLs can be used at no cost.
+Provider quotas and hosting terms can change, so confirm them again at deployment time.
 
-## Security notes
+## Phase boundary
 
-- Passwords never enter PostgreSQL or Express; Firebase owns them.
-- Express verifies the Firebase ID token on every protected request.
-- User IDs are taken from the verified identity, never from request bodies.
-- Accounts, categories, and transactions are scoped by the authenticated database user.
-- Referenced accounts/categories are archived rather than deleted.
-- Secrets and local paths are excluded through `.gitignore` and documented in `.env.example`.
-
-## Phase 2 foundation checkpoint
-
-The current branch stops after the database and contract foundation. See `PHASE2_FOUNDATION.md` and `apps/api/prisma/PHASE2_MIGRATION_RUNBOOK.md` before applying the migration.
-
-After migration, verify the database with:
-
-```bash
-pnpm db:verify-phase2
-```
-
-Then run:
-
-```bash
-pnpm verify:phase2-foundation
-```
-
-The next implementation increment is the official exchange-rate provider and cache. Budget, recurring, goal, analytics, and frontend modules remain paused until that foundation increment is reviewed.
+This checkpoint stops after multi-currency accounts, official rates, caching, historical snapshots, converted balances, and cross-currency transaction support are verified. The next approved Phase 2 increment is monthly category budgets. Recurring transactions, savings goals, and charts follow in separate reviewed checkpoints.

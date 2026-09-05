@@ -7,13 +7,16 @@ import {
 import { Router } from 'express';
 import { validate } from '../../middleware/validate';
 import { asyncHandler } from '../../shared/http/async-handler';
+import type { CurrencyServicePort } from '../currencies/currency.types';
 import { AccountController } from './account.controller';
 import { PrismaAccountRepository } from './account.repository';
 import { AccountService } from './account.service';
 
-export function createAccountRouter(): Router {
+export function createAccountRouter(currencyService: CurrencyServicePort): Router {
   const router = Router();
-  const controller = new AccountController(new AccountService(new PrismaAccountRepository()));
+  const controller = new AccountController(
+    new AccountService(new PrismaAccountRepository(), currencyService),
+  );
 
   router.get(
     '/',

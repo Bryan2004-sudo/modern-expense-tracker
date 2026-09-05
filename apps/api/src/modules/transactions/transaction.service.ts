@@ -7,16 +7,14 @@ import {
   type UpdateTransactionInput,
 } from '@expense-tracker/contracts';
 import Decimal from 'decimal.js';
-import {
-  createIdentityConversion,
-  normalizeCurrencyCode,
-} from '../../shared/currency/currency-conversion';
+import { normalizeCurrencyCode } from '../../shared/currency/currency-conversion';
 import { AppError } from '../../shared/errors/app-error';
 import { fromIsoDate, toIsoDate } from '../../shared/utils/date';
 import type { AccountRepository } from '../accounts/account.repository';
 import type { AccountRecord } from '../accounts/account.types';
 import type { CategoryRepository } from '../categories/category.repository';
 import type { CategoryRecord } from '../categories/category.types';
+import type { CurrencyServicePort } from '../currencies/currency.types';
 import type { TransactionRepository } from './transaction.repository';
 import type { SaveTransactionRecord, TransactionRecord } from './transaction.types';
 
@@ -68,6 +66,7 @@ export class TransactionService {
     private readonly repository: TransactionRepository,
     private readonly accountRepository: AccountRepository,
     private readonly categoryRepository: CategoryRepository,
+    private readonly currencyService: CurrencyServicePort,
   ) {}
 
   public async list(userId: string, query: ListTransactionsQuery): Promise<TransactionPageDto> {
@@ -114,7 +113,7 @@ export class TransactionService {
     });
 
     const references = await this.validateReferences(userId, merged, current);
-    const save = await this.toSaveRecord(userId, merged, references);
+    const save = await this.toSaveRecord(userId, merged, references, current);
     return toDto(
       await this.repository.update(userId, id, {
         type: save.type,
@@ -215,57 +214,68 @@ export class TransactionService {
     return transaction;
   }
 
+  private shouldPreserveSnapshot(
+    input: CreateTransactionInput,
+    existing: TransactionRecord,
+  ): boolean {
+    return (
+      input.type === existing.type &&
+      new Decimal(input.amount).equals(existing.amount) &&
+      input.accountId === existing.accountId &&
+      (input.destinationAccountId ?? null) === existing.destinationAccountId &&
+      input.occurredOn === toIsoDate(existing.occurredOn)
+    );
+  }
+
   private async toSaveRecord(
     userId: string,
     input: CreateTransactionInput,
     references: ValidatedReferences,
+    existing?: TransactionRecord,
   ): Promise<SaveTransactionRecord> {
     const baseCurrency = await this.accountRepository.findUserBaseCurrency(userId);
     if (!baseCurrency) {
       throw new AppError(404, 'USER_NOT_FOUND', 'The authenticated user profile was not found.');
     }
 
-    const normalizedBaseCurrency = normalizeCurrencyCode(baseCurrency);
-    if (references.source.currencyCode !== normalizedBaseCurrency) {
-      throw new AppError(
-        503,
-        'EXCHANGE_RATE_SERVICE_NOT_READY',
-        'Cross-currency transaction entry will be enabled with the Phase 2 rate provider.',
-      );
-    }
-
-    if (references.destination && references.destination.currencyCode !== normalizedBaseCurrency) {
-      throw new AppError(
-        503,
-        'EXCHANGE_RATE_SERVICE_NOT_READY',
-        'Cross-currency transfers will be enabled with the Phase 2 rate provider.',
-      );
-    }
-
     const occurredOn = fromIsoDate(input.occurredOn);
-    const sourceConversion = createIdentityConversion(
-      input.amount,
-      references.source.currencyCode,
-      occurredOn,
-    );
-    const destinationConversion = references.destination
-      ? createIdentityConversion(input.amount, references.destination.currencyCode, occurredOn)
-      : null;
+    const preserve = existing && this.shouldPreserveSnapshot(input, existing);
+    const snapshot = preserve
+      ? {
+          amount: existing.amount,
+          currencyCode: existing.currencyCode,
+          baseCurrencyCode: existing.baseCurrencyCode,
+          exchangeRateToBase: existing.exchangeRateToBase,
+          baseAmount: existing.baseAmount,
+          exchangeRateEffectiveOn: existing.exchangeRateEffectiveOn,
+          exchangeRateProvider: existing.exchangeRateProvider,
+          destinationAmount: existing.destinationAmount,
+          destinationCurrencyCode: existing.destinationCurrencyCode,
+          destinationExchangeRateToBase: existing.destinationExchangeRateToBase,
+          destinationBaseAmount: existing.destinationBaseAmount,
+        }
+      : await this.currencyService.createTransactionSnapshot({
+          amount: input.amount,
+          sourceCurrencyCode: references.source.currencyCode,
+          baseCurrencyCode: normalizeCurrencyCode(baseCurrency),
+          destinationCurrencyCode: references.destination?.currencyCode ?? null,
+          effectiveOn: occurredOn,
+        });
 
     return {
       userId,
       type: input.type,
-      amount: sourceConversion.sourceAmount,
-      currencyCode: sourceConversion.sourceCurrencyCode,
-      baseCurrencyCode: sourceConversion.targetCurrencyCode,
-      exchangeRateToBase: sourceConversion.rate,
-      baseAmount: sourceConversion.targetAmount,
-      exchangeRateEffectiveOn: sourceConversion.effectiveOn,
-      exchangeRateProvider: sourceConversion.provider,
-      destinationAmount: destinationConversion?.targetAmount ?? null,
-      destinationCurrencyCode: destinationConversion?.targetCurrencyCode ?? null,
-      destinationExchangeRateToBase: destinationConversion?.rate ?? null,
-      destinationBaseAmount: destinationConversion?.targetAmount ?? null,
+      amount: snapshot.amount,
+      currencyCode: snapshot.currencyCode,
+      baseCurrencyCode: snapshot.baseCurrencyCode,
+      exchangeRateToBase: snapshot.exchangeRateToBase,
+      baseAmount: snapshot.baseAmount,
+      exchangeRateEffectiveOn: snapshot.exchangeRateEffectiveOn,
+      exchangeRateProvider: snapshot.exchangeRateProvider,
+      destinationAmount: snapshot.destinationAmount,
+      destinationCurrencyCode: snapshot.destinationCurrencyCode,
+      destinationExchangeRateToBase: snapshot.destinationExchangeRateToBase,
+      destinationBaseAmount: snapshot.destinationBaseAmount,
       accountId: input.accountId,
       destinationAccountId:
         input.type === 'TRANSFER' ? (input.destinationAccountId as string) : null,

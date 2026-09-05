@@ -1,34 +1,21 @@
-# Phase 1 Verification Report
+# Phase 1 Regression Baseline
 
-**Overall automated status: NEEDS ATTENTION**
+Phase 1 was completed and checkpointed before the Phase 2 branch was created. The currency checkpoint is required to preserve all of the following behavior:
 
-Generated from the exit codes of the repository's own commands.
+- Firebase email/password and Google sign-in
+- Protected routes and API authentication
+- Per-user accounts, categories, and transactions
+- Account and category archive behavior
+- Income, expense, and transfer CRUD
+- Dashboard totals
+- Search, date, category, account, type, and amount filters
+- Negative monetary values displayed in red
+- Data persistence after restarting the application
 
-| Check             | Exit code | Result          |
-| ----------------- | --------: | --------------- |
-| Formatting        |       `1` | Needs attention |
-| ESLint            |       `1` | Needs attention |
-| Strict TypeScript |       `1` | Needs attention |
-| Automated tests   |       `1` | Needs attention |
-| Production builds |       `1` | Needs attention |
+Run the current combined gate instead of relying on an old report:
 
-## Scope covered
+```powershell
+pnpm verify:phase2-currency
+```
 
-- Firebase email/password and Google sign-in UI
-- Protected Next.js routes and Firebase ID-token API authentication
-- User provisioning with per-user default categories
-- Account CRUD with archive-on-history behavior
-- Category CRUD with archive-on-history behavior
-- Transaction CRUD for income, expense, and account transfers
-- Dashboard balance and income-versus-expense summaries
-- Filtering by date, category, account, type, amount, and search text
-- Layered Express architecture and shared Zod contracts
-- PostgreSQL/Prisma schema and initial migration
-
-## External integration boundary
-
-The automated suite does not use real Firebase or hosted PostgreSQL credentials. Those values are deliberately absent from the repository. The tests replace external boundaries with controlled test doubles. After copying the relevant `.env.example` files, a developer must provide their own Firebase project configuration and PostgreSQL connection string for live local testing.
-
-## Phase boundary
-
-No Phase 2, Phase 3, or Phase 4-only product features were silently added. Budgets, recurring transactions, charts, savings goals, multi-currency, OCR, AI insights, exports, dark mode, Swagger, and CI workflows remain outside this handoff.
+Then manually confirm the Phase 1 workflows using the existing PostgreSQL database before tagging the currency checkpoint.

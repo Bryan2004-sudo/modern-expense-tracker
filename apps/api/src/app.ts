@@ -10,16 +10,24 @@ import { requestId } from './middleware/request-id';
 import { createAccountRouter } from './modules/accounts/account.routes';
 import { createAuthRouter } from './modules/auth/auth.routes';
 import { createCategoryRouter } from './modules/categories/category.routes';
+import { createCurrencyService } from './modules/currencies/currency.factory';
+import {
+  createCurrencyRouter,
+  createExchangeRateRouter,
+} from './modules/currencies/currency.routes';
+import type { CurrencyServicePort } from './modules/currencies/currency.types';
 import { createDashboardRouter } from './modules/dashboard/dashboard.routes';
 import { createTransactionRouter } from './modules/transactions/transaction.routes';
 
 export interface CreateAppOptions {
   authenticate?: RequestHandler;
+  currencyService?: CurrencyServicePort;
 }
 
 export function createApp(options: CreateAppOptions = {}) {
   const app = express();
   const environment = getEnvironment();
+  const currencyService = options.currencyService ?? createCurrencyService();
 
   app.disable('x-powered-by');
   app.use(requestId);
@@ -46,10 +54,12 @@ export function createApp(options: CreateAppOptions = {}) {
   const api = express.Router();
   api.use(options.authenticate ?? createAuthenticate());
   api.use('/auth', createAuthRouter());
-  api.use('/accounts', createAccountRouter());
+  api.use('/currencies', createCurrencyRouter(currencyService));
+  api.use('/exchange-rates', createExchangeRateRouter(currencyService));
+  api.use('/accounts', createAccountRouter(currencyService));
   api.use('/categories', createCategoryRouter());
-  api.use('/transactions', createTransactionRouter());
-  api.use('/dashboard', createDashboardRouter());
+  api.use('/transactions', createTransactionRouter(currencyService));
+  api.use('/dashboard', createDashboardRouter(currencyService));
   app.use('/api/v1', api);
 
   app.use(notFound);

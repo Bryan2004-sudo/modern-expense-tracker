@@ -16,11 +16,13 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Notice } from '@/components/ui/status';
 import { Textarea } from '@/components/ui/textarea';
+import { CurrencyConversionPreview } from '@/features/currencies/components/currency-conversion-preview';
 import { accountTypeLabel, todayIsoDate } from '@/lib/utils/format';
 
 interface TransactionFormProps {
   accounts: AccountDto[];
   categories: CategoryDto[];
+  baseCurrencyCode: string;
   transaction?: TransactionDto;
   submitting: boolean;
   onCancel: () => void;
@@ -30,6 +32,7 @@ interface TransactionFormProps {
 export function TransactionForm({
   accounts,
   categories,
+  baseCurrencyCode,
   transaction,
   submitting,
   onCancel,
@@ -67,6 +70,12 @@ export function TransactionForm({
       ),
     [categories, transaction, type],
   );
+  const sourceAccount = availableAccounts.find((account) => account.id === accountId);
+  const destinationAccount = availableAccounts.find(
+    (account) => account.id === destinationAccountId,
+  );
+  const previewTargetCurrency =
+    type === 'TRANSFER' ? destinationAccount?.currencyCode : baseCurrencyCode;
 
   function changeType(nextType: TransactionType): void {
     setType(nextType);
@@ -74,9 +83,15 @@ export function TransactionForm({
     setDestinationAccountId('');
   }
 
+  function changeSourceAccount(nextAccountId: string): void {
+    setAccountId(nextAccountId);
+    if (nextAccountId === destinationAccountId) setDestinationAccountId('');
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setError('');
+
     if (!/^\d+(?:\.\d{1,4})?$/.test(amount) || Number(amount) <= 0) {
       setError('Enter an amount greater than zero.');
       return;
@@ -120,6 +135,7 @@ export function TransactionForm({
       {availableAccounts.length === 0 ? (
         <Notice message="Create an active account before adding a transaction." tone="error" />
       ) : null}
+
       <div className="grid gap-4 sm:grid-cols-2">
         <Field htmlFor="transaction-type" label="Transaction type">
           <Select
@@ -132,7 +148,11 @@ export function TransactionForm({
             <option value="TRANSFER">Transfer</option>
           </Select>
         </Field>
-        <Field htmlFor="transaction-amount" label="Amount">
+        <Field
+          htmlFor="transaction-amount"
+          label={`Amount${sourceAccount ? ` (${sourceAccount.currencyCode})` : ''}`}
+          hint="Enter the amount in the selected source account's currency."
+        >
           <Input
             autoFocus
             id="transaction-amount"
@@ -143,21 +163,23 @@ export function TransactionForm({
           />
         </Field>
       </div>
+
       <Field htmlFor="source-account" label={type === 'TRANSFER' ? 'Source account' : 'Account'}>
         <Select
           id="source-account"
-          onChange={(event) => setAccountId(event.target.value)}
+          onChange={(event) => changeSourceAccount(event.target.value)}
           value={accountId}
         >
           <option value="">Select an account</option>
           {availableAccounts.map((account) => (
             <option key={account.id} value={account.id}>
-              {account.name} · {accountTypeLabel(account.type)}
+              {account.name} · {account.currencyCode} · {accountTypeLabel(account.type)}
               {account.isArchived ? ' (archived)' : ''}
             </option>
           ))}
         </Select>
       </Field>
+
       {type === 'TRANSFER' ? (
         <Field htmlFor="destination-account" label="Destination account">
           <Select
@@ -170,7 +192,7 @@ export function TransactionForm({
               .filter((account) => account.id !== accountId)
               .map((account) => (
                 <option key={account.id} value={account.id}>
-                  {account.name}
+                  {account.name} · {account.currencyCode}
                   {account.isArchived ? ' (archived)' : ''}
                 </option>
               ))}
@@ -193,6 +215,7 @@ export function TransactionForm({
           </Select>
         </Field>
       )}
+
       <Field htmlFor="transaction-date" label="Date">
         <Input
           id="transaction-date"
@@ -201,6 +224,14 @@ export function TransactionForm({
           value={occurredOn}
         />
       </Field>
+
+      <CurrencyConversionPreview
+        amount={amount}
+        effectiveOn={occurredOn}
+        sourceCurrencyCode={sourceAccount?.currencyCode}
+        targetCurrencyCode={previewTargetCurrency}
+      />
+
       <Field htmlFor="transaction-notes" label="Notes" hint="Optional, up to 500 characters.">
         <Textarea
           id="transaction-notes"
@@ -210,6 +241,7 @@ export function TransactionForm({
           value={notes}
         />
       </Field>
+
       {error ? <Notice message={error} tone="error" /> : null}
       <div className="flex justify-end gap-2 pt-2">
         <Button onClick={onCancel} variant="secondary">

@@ -22,12 +22,13 @@ import { Card } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
-import { MoneyAmount } from '@/components/ui/money-amount';
 import { Select } from '@/components/ui/select';
 import { EmptyState, LoadingState, Notice } from '@/components/ui/status';
 import { useAccounts } from '@/features/accounts/hooks/use-accounts';
+import { useProfile } from '@/features/auth/hooks/use-profile';
 import { useCategories } from '@/features/categories/hooks/use-categories';
-import { useDashboard } from '@/features/dashboard/hooks/use-dashboard';
+import type { TransactionFilters } from '@/features/transactions/api/transactions';
+import { TransactionAmount } from '@/features/transactions/components/transaction-amount';
 import { TransactionForm } from '@/features/transactions/components/transaction-form';
 import {
   useCreateTransaction,
@@ -35,7 +36,6 @@ import {
   useTransactions,
   useUpdateTransaction,
 } from '@/features/transactions/hooks/use-transactions';
-import type { TransactionFilters } from '@/features/transactions/api/transactions';
 import { formatDate } from '@/lib/utils/format';
 
 interface FilterFormState {
@@ -77,11 +77,12 @@ export default function TransactionsPage() {
   });
   const accounts = useAccounts(true);
   const categories = useCategories(true);
-  const dashboard = useDashboard();
+  const profile = useProfile();
   const createMutation = useCreateTransaction();
   const updateMutation = useUpdateTransaction();
   const deleteMutation = useDeleteTransaction();
-  const currency = dashboard.data?.currency ?? 'PHP';
+  const baseCurrencyCode = profile.data?.baseCurrency ?? accounts.data?.[0]?.baseCurrencyCode ?? '';
+  const baseCurrencyLabel = baseCurrencyCode || 'base currency';
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('new') === 'true') {
@@ -123,6 +124,7 @@ export default function TransactionsPage() {
     setFormOpen(true);
     setNotice('');
   }
+
   function openEdit(transaction: TransactionDto): void {
     setEditing(transaction);
     setFormOpen(true);
@@ -141,8 +143,10 @@ export default function TransactionsPage() {
       !window.confirm(
         'Delete this transaction permanently? This will immediately change account balances.',
       )
-    )
+    ) {
       return;
+    }
+
     await deleteMutation.mutateAsync(transaction.id);
     setNotice('Transaction deleted.');
   }
@@ -158,7 +162,7 @@ export default function TransactionsPage() {
           </p>
           <h1 className="mt-1 text-3xl font-black tracking-tight">Transactions</h1>
           <p className="mt-2 text-sm text-slate-500">
-            Record income, expenses, and transfers between your accounts.
+            Record each amount in its account currency. Reports use {baseCurrencyLabel} snapshots.
           </p>
         </div>
         <Button disabled={!hasAccounts} onClick={openCreate}>
@@ -204,7 +208,7 @@ export default function TransactionsPage() {
               <option value="">All accounts</option>
               {accounts.data?.map((account) => (
                 <option key={account.id} value={account.id}>
-                  {account.name}
+                  {account.name} · {account.currencyCode}
                 </option>
               ))}
             </Select>
@@ -239,7 +243,11 @@ export default function TransactionsPage() {
               value={filters.to}
             />
           </Field>
-          <Field htmlFor="filter-min" label="Minimum amount">
+          <Field
+            htmlFor="filter-min"
+            label={`Minimum amount (${baseCurrencyLabel})`}
+            hint="Amount filters use the stored base-currency value."
+          >
             <Input
               id="filter-min"
               inputMode="decimal"
@@ -248,7 +256,11 @@ export default function TransactionsPage() {
               value={filters.minAmount}
             />
           </Field>
-          <Field htmlFor="filter-max" label="Maximum amount">
+          <Field
+            htmlFor="filter-max"
+            label={`Maximum amount (${baseCurrencyLabel})`}
+            hint="Amount filters use the stored base-currency value."
+          >
             <Input
               id="filter-max"
               inputMode="decimal"
@@ -298,7 +310,7 @@ export default function TransactionsPage() {
       {query.data && query.data.items.length > 0 ? (
         <Card className="overflow-hidden p-0">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-left text-sm">
+            <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-5 py-4">Date</th>
@@ -317,12 +329,7 @@ export default function TransactionsPage() {
                       : transaction.type === 'EXPENSE'
                         ? 'expense'
                         : 'transfer';
-                  const sign =
-                    transaction.type === 'INCOME'
-                      ? 'positive'
-                      : transaction.type === 'EXPENSE'
-                        ? 'negative'
-                        : 'none';
+
                   return (
                     <tr className="hover:bg-slate-50/70" key={transaction.id}>
                       <td className="whitespace-nowrap px-5 py-4 font-medium text-slate-600">
@@ -338,23 +345,29 @@ export default function TransactionsPage() {
                         <p className="truncate text-xs text-slate-500">
                           {transaction.notes || 'No notes'}
                         </p>
+                        {transaction.exchangeRateProvider !== 'IDENTITY' ? (
+                          <p className="mt-1 text-xs text-slate-400">
+                            Rate snapshot: {formatDate(transaction.exchangeRateEffectiveOn)}
+                          </p>
+                        ) : null}
                       </td>
                       <td className="px-5 py-4 text-slate-600">
-                        {transaction.account.name}
+                        <span className="font-semibold text-slate-700">
+                          {transaction.account.name}
+                        </span>{' '}
+                        <span className="text-xs">({transaction.currencyCode})</span>
                         {transaction.destinationAccount ? (
                           <>
                             <span className="mx-1">→</span>
-                            {transaction.destinationAccount.name}
+                            <span className="font-semibold text-slate-700">
+                              {transaction.destinationAccount.name}
+                            </span>{' '}
+                            <span className="text-xs">({transaction.destinationCurrencyCode})</span>
                           </>
                         ) : null}
                       </td>
                       <td className="whitespace-nowrap px-5 py-4 text-right">
-                        <MoneyAmount
-                          className="font-black text-slate-900"
-                          currency={currency}
-                          sign={sign}
-                          value={transaction.amount}
-                        />
+                        <TransactionAmount transaction={transaction} />
                       </td>
                       <td className="px-5 py-4">
                         <div className="flex justify-end gap-1">
@@ -410,13 +423,14 @@ export default function TransactionsPage() {
       ) : null}
 
       <Modal
-        description="Transfers change account balances but are excluded from income and expense totals."
+        description="Ledgerly stores the original amount and a historical base-currency snapshot. Transfers are excluded from income and expense totals."
         onClose={() => setFormOpen(false)}
         open={formOpen}
         title={editing ? 'Edit transaction' : 'Add transaction'}
       >
         <TransactionForm
           accounts={accounts.data ?? []}
+          baseCurrencyCode={baseCurrencyCode}
           categories={categories.data ?? []}
           key={editing?.id ?? 'new'}
           onCancel={() => setFormOpen(false)}

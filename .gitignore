@@ -34,3 +34,5 @@ build-logs/
 # Local repair backups and accidental nested workspace lockfiles
 .auth-hotfix-backup-*/
 apps/*/pnpm-lock.yaml
+# Local Prisma drift diagnostics (not executable migrations)
+apps/api/prisma/*-schema-diff.sql

@@ -1,39 +1,37 @@
-import type { DashboardSummaryDto } from '@expense-tracker/contracts';
+import type { AccountDto, DashboardSummaryDto, TransactionDto } from '@expense-tracker/contracts';
 import Decimal from 'decimal.js';
 import { normalizeCurrencyCode } from '../../shared/currency/currency-conversion';
-import { AppError } from '../../shared/errors/app-error';
-import type { AccountRepository } from '../accounts/account.repository';
-import type { TransactionRepository } from '../transactions/transaction.repository';
-import type { TransactionService } from '../transactions/transaction.service';
+import type { TransactionTotalsRecord } from '../transactions/transaction.types';
+
+export interface DashboardAccountService {
+  list(userId: string, includeArchived: boolean): Promise<AccountDto[]>;
+}
+
+export interface DashboardTransactionRepository {
+  getTotals(userId: string): Promise<TransactionTotalsRecord>;
+}
+
+export interface DashboardTransactionService {
+  recent(userId: string, limit: number): Promise<TransactionDto[]>;
+}
 
 export class DashboardService {
   public constructor(
-    private readonly accountRepository: AccountRepository,
-    private readonly transactionRepository: TransactionRepository,
-    private readonly transactionService: TransactionService,
+    private readonly accountService: DashboardAccountService,
+    private readonly transactionRepository: DashboardTransactionRepository,
+    private readonly transactionService: DashboardTransactionService,
   ) {}
 
   public async summary(userId: string, currency: string): Promise<DashboardSummaryDto> {
     const normalizedCurrency = normalizeCurrencyCode(currency);
     const [accounts, totals, recentTransactions] = await Promise.all([
-      this.accountRepository.findAllWithBalances(userId, false),
+      this.accountService.list(userId, false),
       this.transactionRepository.getTotals(userId),
       this.transactionService.recent(userId, 5),
     ]);
 
-    // This foundation release keeps the Phase 1 dashboard correct while the
-    // official-rate repository and converted account-balance query are added in
-    // the next Phase 2 increment.
-    if (accounts.some((account) => account.currencyCode !== normalizedCurrency)) {
-      throw new AppError(
-        503,
-        'EXCHANGE_RATE_SERVICE_NOT_READY',
-        'Converted dashboard balances will be enabled with the Phase 2 rate provider.',
-      );
-    }
-
     const totalBalance = accounts.reduce(
-      (sum, account) => sum.plus(account.balance),
+      (sum, account) => sum.plus(account.baseBalance),
       new Decimal(0),
     );
     const income = new Decimal(totals.income);
@@ -50,7 +48,13 @@ export class DashboardService {
         name: account.name,
         type: account.type,
         currencyCode: account.currencyCode,
-        balance: new Decimal(account.balance).toFixed(4),
+        balance: account.balance,
+        baseCurrencyCode: account.baseCurrencyCode,
+        baseBalance: account.baseBalance,
+        exchangeRateToBase: account.exchangeRateToBase,
+        exchangeRateEffectiveOn: account.exchangeRateEffectiveOn,
+        exchangeRateProvider: account.exchangeRateProvider,
+        exchangeRateStatus: account.exchangeRateStatus,
       })),
       recentTransactions,
     };

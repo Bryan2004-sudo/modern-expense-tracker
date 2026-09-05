@@ -36,6 +36,7 @@ export function normalizeCurrencyCode(value: string): string {
 export function normalizeMoney(value: string): string {
   const amount = new Decimal(value);
   if (!amount.isFinite()) throw new RangeError('Money amount must be finite.');
+
   return amount
     .toDecimalPlaces(MONEY_DECIMAL_PLACES, Decimal.ROUND_HALF_UP)
     .toFixed(MONEY_DECIMAL_PLACES);
@@ -43,7 +44,6 @@ export function normalizeMoney(value: string): string {
 
 export function normalizePositiveMoney(value: string): string {
   const amount = new Decimal(value);
-
   if (!amount.isFinite() || amount.lessThanOrEqualTo(0)) {
     throw new RangeError('Money amount must be greater than zero.');
   }
@@ -52,9 +52,9 @@ export function normalizePositiveMoney(value: string): string {
     .toDecimalPlaces(MONEY_DECIMAL_PLACES, Decimal.ROUND_HALF_UP)
     .toFixed(MONEY_DECIMAL_PLACES);
 }
+
 export function normalizeExchangeRate(value: string): string {
   const rate = new Decimal(value);
-
   if (!rate.isFinite() || rate.lessThanOrEqualTo(0)) {
     throw new RangeError('Exchange rate must be greater than zero.');
   }
@@ -63,12 +63,32 @@ export function normalizeExchangeRate(value: string): string {
     .toDecimalPlaces(EXCHANGE_RATE_DECIMAL_PLACES, Decimal.ROUND_HALF_UP)
     .toFixed(EXCHANGE_RATE_DECIMAL_PLACES);
 }
+
 /**
- * Converts an amount using a directional rate where:
- * 1 sourceCurrencyCode = rate × targetCurrencyCode.
- *
- * Historical callers must persist the returned rate, effective date, provider,
- * and target amount together so later rate changes cannot rewrite old reports.
+ * Applies a directional rate where 1 source unit equals `rate` target units.
+ * Signed values are accepted because credit-card balances are stored as debt.
+ */
+export function applyExchangeRate(amount: string, rate: string): string {
+  return new Decimal(normalizeMoney(amount))
+    .times(normalizeExchangeRate(rate))
+    .toDecimalPlaces(MONEY_DECIMAL_PLACES, Decimal.ROUND_HALF_UP)
+    .toFixed(MONEY_DECIMAL_PLACES);
+}
+
+/**
+ * Reverses a target-to-base rate. This is used for cross-currency transfers:
+ * base value ÷ destination-to-base rate = destination account amount.
+ */
+export function divideByExchangeRate(amount: string, rate: string): string {
+  return new Decimal(normalizeMoney(amount))
+    .dividedBy(normalizeExchangeRate(rate))
+    .toDecimalPlaces(MONEY_DECIMAL_PLACES, Decimal.ROUND_HALF_UP)
+    .toFixed(MONEY_DECIMAL_PLACES);
+}
+
+/**
+ * Converts a positive amount and preserves the metadata that must be stored
+ * beside historical transactions.
  */
 export function convertCurrency(input: CurrencyConversionInput): CurrencyConversionResult {
   const sourceCurrencyCode = normalizeCurrencyCode(input.sourceCurrencyCode);
@@ -82,15 +102,10 @@ export function convertCurrency(input: CurrencyConversionInput): CurrencyConvers
     throw new RangeError('Exchange-rate effective date is invalid.');
   }
 
-  const targetAmount = new Decimal(sourceAmount)
-    .times(rate)
-    .toDecimalPlaces(MONEY_DECIMAL_PLACES, Decimal.ROUND_HALF_UP)
-    .toFixed(MONEY_DECIMAL_PLACES);
-
   return {
     sourceAmount,
     sourceCurrencyCode,
-    targetAmount,
+    targetAmount: applyExchangeRate(sourceAmount, rate),
     targetCurrencyCode,
     rate,
     effectiveOn: new Date(input.effectiveOn.getTime()),

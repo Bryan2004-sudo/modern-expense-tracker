@@ -1,6 +1,6 @@
 # Phase 2 Foundation — Implementation Handoff
 
-This checkpoint implements the approved **Phase 2 foundation only**. It does not yet expose budget, recurring, savings-goal, analytics, or exchange-rate endpoints and it does not add their frontend pages.
+The Phase 2 foundation has been migrated and verified. The following currency checkpoint now uses those fields and activates exchange-rate, account-currency, transaction-snapshot, and converted-dashboard behavior. Budgets, recurring transactions, savings goals, and analytics remain paused.
 
 ## Included in this checkpoint
 
@@ -13,17 +13,18 @@ This checkpoint implements the approved **Phase 2 foundation only**. It does not
 - Database verification command for the completed migration.
 - Compatibility updates so existing Phase 1 account and transaction creation continues to work in the user's base currency.
 
-## Deliberately not included yet
+## Activated after this foundation
 
-- Calls to the official exchange-rate provider.
-- Creating non-base-currency accounts from the current UI.
-- Converted multi-currency dashboard balances.
-- Budget, recurring, savings-goal, analytics, or preference API routes.
-- Recharts pages or Phase 2 navigation.
-- Scheduled recurring-generation jobs.
-- Any Phase 3 feature.
+The currency checkpoint documented in `PHASE2_CURRENCY.md` now provides:
 
-This boundary keeps the database upgrade reviewable before application modules begin using it.
+- Calls to the daily/reference exchange-rate provider.
+- PostgreSQL cached fallback.
+- Creating non-base-currency accounts.
+- Historical transaction snapshots.
+- Cross-currency transfers.
+- Converted dashboard balances.
+
+Budget, recurring, savings-goal, analytics, scheduled-job, and Phase 3 features are still not implemented.
 
 ## Migration sequence
 
@@ -112,14 +113,6 @@ exchange_rate_effective_on = occurred_on
 
 No financial amount is reinterpreted and no old row is deleted.
 
-## Current compatibility guard
+## Current application state
 
-Until the official-rate repository is implemented, the current account endpoint creates accounts in the authenticated user's base currency. Existing Phase 1 workflows continue to operate normally.
-
-The service rejects manually inserted foreign-currency account activity with:
-
-```text
-EXCHANGE_RATE_SERVICE_NOT_READY
-```
-
-This is intentional. It prevents Ledgerly from silently using an incorrect 1:1 conversion before the approved rate provider and cache are connected.
+The compatibility guard has been replaced by the approved currency service. Existing Phase 1 accounts continue to use their backfilled base currency, while new accounts may select another supported currency. No additional database migration is needed for the currency checkpoint.

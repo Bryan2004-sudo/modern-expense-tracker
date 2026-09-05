@@ -83,7 +83,7 @@ function toRecord(transaction: {
 function buildOrderBy(query: ListTransactionsQuery): Prisma.TransactionOrderByWithRelationInput {
   switch (query.sortBy) {
     case 'amount':
-      return { amount: query.sortDirection };
+      return { baseAmount: query.sortDirection };
     case 'createdAt':
       return { createdAt: query.sortDirection };
     case 'occurredOn':
@@ -115,7 +115,7 @@ export class PrismaTransactionRepository implements TransactionRepository {
         : {}),
       ...(query.minAmount || query.maxAmount
         ? {
-            amount: {
+            baseAmount: {
               ...(query.minAmount ? { gte: query.minAmount } : {}),
               ...(query.maxAmount ? { lte: query.maxAmount } : {}),
             },

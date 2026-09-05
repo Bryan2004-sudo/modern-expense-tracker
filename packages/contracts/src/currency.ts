@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { currencyCodeSchema, isoDateSchema, positiveRateSchema } from './common';
+import {
+  currencyCodeSchema,
+  isoDateSchema,
+  positiveMoneySchema,
+  positiveRateSchema,
+} from './common';
 
 export const EXCHANGE_RATE_STATUSES = ['LATEST', 'CACHED', 'STALE'] as const;
 export const exchangeRateStatusSchema = z.enum(EXCHANGE_RATE_STATUSES);
@@ -23,9 +28,18 @@ export const listExchangeRatesQuerySchema = z.object({
 });
 export type ListExchangeRatesQuery = z.infer<typeof listExchangeRatesQuerySchema>;
 
+export const convertCurrencyQuerySchema = z.object({
+  amount: positiveMoneySchema,
+  source: currencyCodeSchema,
+  target: currencyCodeSchema,
+  effectiveOn: isoDateSchema.optional(),
+});
+export type ConvertCurrencyQuery = z.infer<typeof convertCurrencyQuerySchema>;
+
 export interface CurrencyDto {
   code: string;
   name: string;
+  symbol: string | null;
 }
 
 export interface ExchangeRateDto {
