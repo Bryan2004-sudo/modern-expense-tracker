@@ -1,6 +1,15 @@
 'use client';
 
-import { LayoutDashboard, Menu, Tags, WalletCards, X, ArrowLeftRight, LogOut } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Menu,
+  Tags,
+  SlidersHorizontal,
+  WalletCards,
+  X,
+  ArrowLeftRight,
+  LogOut,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
@@ -17,6 +26,7 @@ const navigation = [
   { href: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
   { href: '/accounts', label: 'Accounts', icon: WalletCards },
   { href: '/categories', label: 'Categories', icon: Tags },
+  { href: '/budgets', label: 'Budgets', icon: SlidersHorizontal },
 ];
 
 export function ProtectedShell({ children }: { children: ReactNode }) {

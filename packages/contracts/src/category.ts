@@ -39,6 +39,7 @@ export interface CategoryDto {
   source: CategorySource;
   isArchived: boolean;
   usageCount: number;
+  budgetCount?: number;
   createdAt: string;
   updatedAt: string;
 }

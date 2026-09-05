@@ -1,5 +1,14 @@
 # Ledgerly — Modern Expense Tracker
 
+## Current checkpoint: monthly category budgets
+
+The Phase 2 budget UI and API use the existing foundation schema; no new migration or dependency
+is required. Read [PHASE2_BUDGETS.md](PHASE2_BUDGETS.md) for behavior, code responsibilities,
+API routes, manual acceptance tests, and the local verification gate.
+
+Run `pnpm format` and `pnpm verify:phase2-budget` before marking this checkpoint complete.
+The packaging environment ran dependency-light tests, not the full pnpm/Jest/Next.js suite.
+
 Ledgerly is a portfolio-grade expense tracker built with Next.js, Express, PostgreSQL, Prisma, Firebase Authentication, React Query, and Zustand. Phase 1 is complete, and this branch contains the verified Phase 2 database foundation plus the **multi-currency and exchange-rate checkpoint**.
 
 > **Cost:** The project can be created and run locally without purchasing an API or database. The default exchange-rate provider requires no API key. Free cloud tiers can host a portfolio demonstration, subject to each provider's current limits.

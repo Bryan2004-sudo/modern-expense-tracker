@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { MoneyAmount } from '@/components/ui/money-amount';
 import { EmptyState, LoadingState, Notice } from '@/components/ui/status';
 import { ExchangeRateNote } from '@/features/currencies/components/exchange-rate-note';
+import { DashboardBudgets } from '@/features/budgets/components/dashboard-budgets';
 import { SummaryCard } from '@/features/dashboard/components/summary-card';
 import { useDashboard } from '@/features/dashboard/hooks/use-dashboard';
 import { TransactionAmount } from '@/features/transactions/components/transaction-amount';
@@ -82,6 +83,8 @@ export default function DashboardPage() {
           supportingText="Income minus expenses"
         />
       </section>
+
+      <DashboardBudgets />
 
       <section className="grid gap-5 xl:grid-cols-[0.8fr_1.2fr]">
         <Card>

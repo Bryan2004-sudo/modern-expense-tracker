@@ -9,6 +9,7 @@ import { notFound } from './middleware/not-found';
 import { requestId } from './middleware/request-id';
 import { createAccountRouter } from './modules/accounts/account.routes';
 import { createAuthRouter } from './modules/auth/auth.routes';
+import { createBudgetRouter } from './modules/budgets/budget.routes';
 import { createCategoryRouter } from './modules/categories/category.routes';
 import { createCurrencyService } from './modules/currencies/currency.factory';
 import {
@@ -58,6 +59,7 @@ export function createApp(options: CreateAppOptions = {}) {
   api.use('/exchange-rates', createExchangeRateRouter(currencyService));
   api.use('/accounts', createAccountRouter(currencyService));
   api.use('/categories', createCategoryRouter());
+  api.use('/budgets', createBudgetRouter());
   api.use('/transactions', createTransactionRouter(currencyService));
   api.use('/dashboard', createDashboardRouter(currencyService));
   app.use('/api/v1', api);

@@ -18,6 +18,7 @@ function toDto(category: CategoryRecord): CategoryDto {
     source: category.source,
     isArchived: category.isArchived,
     usageCount: category.usageCount,
+    budgetCount: category.budgetCount ?? 0,
     createdAt: category.createdAt.toISOString(),
     updatedAt: category.updatedAt.toISOString(),
   };
@@ -88,11 +89,11 @@ export class CategoryService {
     }
 
     if (input.type !== undefined && input.type !== current.type) {
-      if (current.usageCount > 0) {
+      if (current.usageCount > 0 || (current.budgetCount ?? 0) > 0) {
         throw new AppError(
           409,
           'CATEGORY_TYPE_LOCKED',
-          'A category type cannot be changed after the category has transactions.',
+          'A category type cannot be changed after the category has transactions or budgets.',
         );
       }
       update.type = input.type;
@@ -105,7 +106,11 @@ export class CategoryService {
   public async delete(userId: string, id: string): Promise<DeleteCategoryResultDto> {
     const category = await this.requireCategory(userId, id);
 
-    if (category.source === 'DEFAULT' || category.usageCount > 0) {
+    if (
+      category.source === 'DEFAULT' ||
+      category.usageCount > 0 ||
+      (category.budgetCount ?? 0) > 0
+    ) {
       await this.repository.update(userId, id, { isArchived: true });
       return { id, disposition: 'archived' };
     }

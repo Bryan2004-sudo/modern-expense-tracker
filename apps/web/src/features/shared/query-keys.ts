@@ -2,6 +2,8 @@ import type { CurrencyConversionRequest } from '@/features/currencies/api/curren
 
 export const queryKeys = {
   profile: ['profile'] as const,
+  budgets: ['budgets'] as const,
+  budgetSummary: (uid: string, month: string) => ['budgets', uid, month] as const,
   accounts: (includeArchived: boolean) => ['accounts', { includeArchived }] as const,
   categories: (includeArchived: boolean, type?: string) =>
     ['categories', { includeArchived, type }] as const,

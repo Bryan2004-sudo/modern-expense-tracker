@@ -54,7 +54,9 @@ export function CategoryForm({ category, submitting, onCancel, onSubmit }: Categ
       </Field>
       <Field htmlFor="category-type" label="Category type">
         <Select
-          disabled={category?.usageCount ? category.usageCount > 0 : false}
+          disabled={Boolean(
+            category && (category.usageCount > 0 || (category.budgetCount ?? 0) > 0),
+          )}
           id="category-type"
           onChange={(event) => setType(event.target.value as CategoryType)}
           value={type}
@@ -63,9 +65,9 @@ export function CategoryForm({ category, submitting, onCancel, onSubmit }: Categ
           <option value="INCOME">Income</option>
         </Select>
       </Field>
-      {category?.usageCount ? (
+      {category && (category.usageCount > 0 || (category.budgetCount ?? 0) > 0) ? (
         <p className="text-xs text-slate-500">
-          The type is locked because this category is already used by transactions.
+          The type is locked because this category is already used by transactions or budgets.
         </p>
       ) : null}
       {error ? <Notice message={error} tone="error" /> : null}

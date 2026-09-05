@@ -9,6 +9,7 @@ export interface CategoryRecord {
   source: CategorySource;
   isArchived: boolean;
   usageCount: number;
+  budgetCount?: number;
   createdAt: Date;
   updatedAt: Date;
 }

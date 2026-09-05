@@ -22,6 +22,7 @@ function useRefreshTransactions() {
   const client = useQueryClient();
   return async () => {
     await Promise.all([
+      client.invalidateQueries({ queryKey: queryKeys.budgets }),
       client.invalidateQueries({ queryKey: ['transactions'] }),
       client.invalidateQueries({ queryKey: ['accounts'] }),
       client.invalidateQueries({ queryKey: queryKeys.dashboard }),

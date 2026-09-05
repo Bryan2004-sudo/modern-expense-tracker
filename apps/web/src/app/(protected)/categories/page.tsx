@@ -159,7 +159,8 @@ export default function CategoriesPage() {
             </div>
             <p className="mt-1 text-xs text-slate-500">
               {category.source === 'DEFAULT' ? 'Built-in category' : 'Custom category'} ·{' '}
-              {category.usageCount} transaction{category.usageCount === 1 ? '' : 's'}
+              {category.usageCount} transaction{category.usageCount === 1 ? '' : 's'} ·{' '}
+              {category.budgetCount ?? 0} budgets
             </p>
             <div className="mt-5 flex flex-wrap gap-2">
               {category.source === 'CUSTOM' && !category.isArchived ? (
