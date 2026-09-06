@@ -6,6 +6,7 @@ export const updateUserPreferencesSchema = z
     baseCurrency: currencyCodeSchema.optional(),
     timeZone: ianaTimeZoneSchema.optional(),
   })
+  .strict()
   .refine((value) => Object.keys(value).length > 0, 'Provide at least one preference to update.');
 export type UpdateUserPreferencesInput = z.infer<typeof updateUserPreferencesSchema>;
 

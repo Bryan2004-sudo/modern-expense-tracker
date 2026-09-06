@@ -14,6 +14,7 @@ import {
 export function useTransactions(filters: TransactionFilters) {
   return useQuery({
     queryKey: queryKeys.transactions(filters),
+    refetchInterval: 60_000,
     queryFn: () => listTransactions(filters),
   });
 }
@@ -22,6 +23,9 @@ function useRefreshTransactions() {
   const client = useQueryClient();
   return async () => {
     await Promise.all([
+      client.invalidateQueries({ queryKey: ['analytics'] }),
+      client.invalidateQueries({ queryKey: ['recurring'] }),
+      client.invalidateQueries({ queryKey: ['savings-goals'] }),
       client.invalidateQueries({ queryKey: queryKeys.budgets }),
       client.invalidateQueries({ queryKey: ['transactions'] }),
       client.invalidateQueries({ queryKey: ['accounts'] }),

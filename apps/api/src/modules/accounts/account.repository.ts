@@ -19,7 +19,7 @@ export interface AccountRepository {
   findUserBaseCurrency(userId: string): Promise<string | null>;
   create(input: CreateAccountRecord): Promise<AccountRecord>;
   update(userId: string, id: string, input: UpdateAccountRecord): Promise<AccountRecord>;
-  countTransactions(userId: string, id: string): Promise<number>;
+  countReferences(userId: string, id: string): Promise<number>;
   delete(userId: string, id: string): Promise<void>;
 }
 
@@ -121,8 +121,10 @@ export class PrismaAccountRepository implements AccountRepository {
   }
 
   public async create(input: CreateAccountRecord): Promise<AccountRecord> {
-    const account = await this.prisma.account.create({ data: input });
-    return toRecord(account);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${input.userId}::uuid FOR SHARE`;
+      return toRecord(await tx.account.create({ data: input }));
+    });
   }
 
   public async update(
@@ -137,13 +139,19 @@ export class PrismaAccountRepository implements AccountRepository {
     return toRecord(account);
   }
 
-  public countTransactions(userId: string, id: string): Promise<number> {
-    return this.prisma.transaction.count({
-      where: {
-        userId,
-        OR: [{ accountId: id }, { destinationAccountId: id }],
-      },
-    });
+  public async countReferences(userId: string, id: string): Promise<number> {
+    const [transactions, recurring, contributions] = await Promise.all([
+      this.prisma.transaction.count({
+        where: { userId, OR: [{ accountId: id }, { destinationAccountId: id }] },
+      }),
+      this.prisma.recurringTransaction.count({
+        where: { userId, OR: [{ accountId: id }, { destinationAccountId: id }] },
+      }),
+      this.prisma.savingsGoalContribution.count({
+        where: { accountId: id, savingsGoal: { userId } },
+      }),
+    ]);
+    return transactions + recurring + contributions;
   }
 
   public async delete(userId: string, id: string): Promise<void> {

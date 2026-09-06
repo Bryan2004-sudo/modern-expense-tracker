@@ -10,6 +10,7 @@ export interface CategoryRecord {
   isArchived: boolean;
   usageCount: number;
   budgetCount?: number;
+  recurringCount?: number;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -40,6 +40,7 @@ export interface CategoryDto {
   isArchived: boolean;
   usageCount: number;
   budgetCount?: number;
+  recurringCount?: number;
   createdAt: string;
   updatedAt: string;
 }

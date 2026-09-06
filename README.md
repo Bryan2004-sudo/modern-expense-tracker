@@ -1,15 +1,12 @@
 # Ledgerly — Modern Expense Tracker
 
-## Current checkpoint: monthly category budgets
+## Current implementation: full Phase 2
 
-The Phase 2 budget UI and API use the existing foundation schema; no new migration or dependency
-is required. Read [PHASE2_BUDGETS.md](PHASE2_BUDGETS.md) for behavior, code responsibilities,
-API routes, manual acceptance tests, and the local verification gate.
+Ledgerly is a portfolio expense tracker built with Next.js, Express, PostgreSQL, Prisma, Firebase Authentication, React Query, and Zustand. This branch now integrates monthly budgets, daily-reference multi-currency accounting, recurring transactions, savings goals, and Weekly/Monthly/Annual Recharts analytics.
 
-Run `pnpm format` and `pnpm verify:phase2-budget` before marking this checkpoint complete.
-The packaging environment ran dependency-light tests, not the full pnpm/Jest/Next.js suite.
+**Implementation is packaged; complete local release verification is still required.** Read [PHASE2_COMPLETE.md](PHASE2_COMPLETE.md) for behavior and setup and [PHASE2_TESTING.md](PHASE2_TESTING.md) for the exact gates, environment limitations, and separate PostgreSQL integration checks.
 
-Ledgerly is a portfolio-grade expense tracker built with Next.js, Express, PostgreSQL, Prisma, Firebase Authentication, React Query, and Zustand. Phase 1 is complete, and this branch contains the verified Phase 2 database foundation plus the **multi-currency and exchange-rate checkpoint**.
+Existing budget-checkpoint users do **not** need a new database migration. Install the pinned frontend additions and security maintenance patch with `pnpm install --no-frozen-lockfile`, run `pnpm format`, then `pnpm verify:phase2`.
 
 > **Cost:** The project can be created and run locally without purchasing an API or database. The default exchange-rate provider requires no API key. Free cloud tiers can host a portfolio demonstration, subject to each provider's current limits.
 
@@ -39,7 +36,15 @@ Ledgerly is a portfolio-grade expense tracker built with Next.js, Express, Postg
 - Historical income and expense totals using stored snapshots
 - Currency selectors, conversion previews, rate dates, and status labels
 
-The Phase 2 schema also contains approved foundation tables for budgets, recurring transactions, savings goals, and analytics. Their API modules and pages are intentionally not active yet. OCR, AI insights, report exports, and dark mode remain Phase 3 work.
+### Remaining Phase 2 features, now implemented
+
+- Monthly expense-category budgets, progress bars, and in-app over-budget alerts
+- Recurring schedules, occurrence history, atomic generation, retries, and local worker
+- Savings goals, manual progress-only contributions, and links to existing transfers
+- Weekly/Monthly/Annual spending-by-category and income/expense charts
+- User time-zone preferences and schedule-specific zones
+
+Reports are calculated from transactions, not a chart-data table. No normal Refresh button is added back to Budgets. OCR, AI insights, report exports and dark mode remain Phase 3 work.
 
 See `PHASE2_CURRENCY.md` for the complete currency design and manual test plan.
 
@@ -119,7 +124,7 @@ Credit-card debt is negative internally. The form accepts a positive outstanding
 
 ## Prerequisites
 
-- Node.js 20 or newer
+- A supported Node.js LTS release compatible with Prisma 7 (for example Node.js 22.12+ or 24.x; retain the working Node.js 24 installation)
 - pnpm 10.15.0
 - PostgreSQL 15 or newer
 - A Firebase project with Email/Password and Google sign-in enabled

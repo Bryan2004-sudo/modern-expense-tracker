@@ -3,6 +3,12 @@ import cors from 'cors';
 import express, { type RequestHandler } from 'express';
 import helmet from 'helmet';
 import { getEnvironment } from './config/environment';
+import { createAnalyticsRouter } from './modules/analytics/analytics.routes';
+import { createSavingsRouter } from './modules/savings-goals/savings.routes';
+import { createPreferencesRouter } from './modules/user-preferences/preferences.routes';
+import { createRecurringModule } from './modules/recurring-transactions/recurring.factory';
+import { createRecurringRouter } from './modules/recurring-transactions/recurring.routes';
+import { createRecurringJobRouter } from './jobs/recurring.routes';
 import { createAuthenticate } from './middleware/authenticate';
 import { errorHandler } from './middleware/error-handler';
 import { notFound } from './middleware/not-found';
@@ -23,12 +29,14 @@ import { createTransactionRouter } from './modules/transactions/transaction.rout
 export interface CreateAppOptions {
   authenticate?: RequestHandler;
   currencyService?: CurrencyServicePort;
+  recurring?: ReturnType<typeof createRecurringModule>;
 }
 
 export function createApp(options: CreateAppOptions = {}) {
   const app = express();
   const environment = getEnvironment();
   const currencyService = options.currencyService ?? createCurrencyService();
+  const recurring = options.recurring ?? createRecurringModule(currencyService);
 
   app.disable('x-powered-by');
   app.use(requestId);
@@ -52,6 +60,12 @@ export function createApp(options: CreateAppOptions = {}) {
     });
   });
 
+  // Internal jobs use a dedicated server-only secret, never a user token.
+  app.use(
+    '/api/v1/internal/jobs',
+    createRecurringJobRouter(recurring.processor, environment.CRON_JOB_SECRET),
+  );
+
   const api = express.Router();
   api.use(options.authenticate ?? createAuthenticate());
   api.use('/auth', createAuthRouter());
@@ -60,6 +74,10 @@ export function createApp(options: CreateAppOptions = {}) {
   api.use('/accounts', createAccountRouter(currencyService));
   api.use('/categories', createCategoryRouter());
   api.use('/budgets', createBudgetRouter());
+  api.use('/recurring-transactions', createRecurringRouter(recurring.service, recurring.processor));
+  api.use('/savings-goals', createSavingsRouter(currencyService));
+  api.use('/analytics', createAnalyticsRouter());
+  api.use('/users', createPreferencesRouter(currencyService));
   api.use('/transactions', createTransactionRouter(currencyService));
   api.use('/dashboard', createDashboardRouter(currencyService));
   app.use('/api/v1', api);

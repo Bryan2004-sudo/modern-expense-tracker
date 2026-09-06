@@ -122,6 +122,7 @@ export interface TransactionCategoryDto {
 }
 
 export interface TransactionDto {
+  linkedSavingsGoalId?: string | null;
   id: string;
   type: TransactionType;
   amount: string;

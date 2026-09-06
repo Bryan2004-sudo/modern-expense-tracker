@@ -15,7 +15,9 @@
     "prisma:deploy": "prisma migrate deploy --config prisma.config.ts",
     "prisma:seed": "prisma db seed --config prisma.config.ts",
     "clean": "rimraf dist src/generated/prisma coverage",
-    "prisma:verify-phase2": "tsx prisma/verify-phase2-foundation.ts"
+    "prisma:verify-phase2": "tsx prisma/verify-phase2-foundation.ts",
+    "jobs:recurring": "tsx src/jobs/run-recurring.ts",
+    "test:phase2-db": "tsx tests/postgres/phase2.integration.ts"
   },
   "dependencies": {
     "@expense-tracker/contracts": "workspace:*",

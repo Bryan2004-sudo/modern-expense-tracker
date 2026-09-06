@@ -152,7 +152,7 @@ export class AccountService {
 
     const nextType = input.type ?? current.type;
     if (input.type !== undefined && input.type !== current.type) {
-      const usageCount = await this.repository.countTransactions(userId, id);
+      const usageCount = await this.repository.countReferences(userId, id);
       if (usageCount > 0) {
         throw new AppError(
           409,
@@ -178,7 +178,7 @@ export class AccountService {
 
   public async delete(userId: string, id: string): Promise<DeleteAccountResultDto> {
     await this.requireAccount(userId, id);
-    const usageCount = await this.repository.countTransactions(userId, id);
+    const usageCount = await this.repository.countReferences(userId, id);
 
     if (usageCount > 0) {
       await this.repository.update(userId, id, { isArchived: true });

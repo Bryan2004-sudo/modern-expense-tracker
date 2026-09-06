@@ -98,7 +98,7 @@ function repositories() {
     findUserBaseCurrency: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
-    countTransactions: jest.fn(),
+    countReferences: jest.fn(),
     delete: jest.fn(),
   };
   accounts.findUserBaseCurrency.mockResolvedValue('PHP');

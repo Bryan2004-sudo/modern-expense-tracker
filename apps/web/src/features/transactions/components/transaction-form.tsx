@@ -39,7 +39,7 @@ export function TransactionForm({
   onSubmit,
 }: TransactionFormProps) {
   const [type, setType] = useState<TransactionType>(transaction?.type ?? 'EXPENSE');
-  const [amount, setAmount] = useState(transaction ? Number(transaction.amount).toFixed(2) : '');
+  const [amount, setAmount] = useState(transaction?.amount ?? '');
   const [accountId, setAccountId] = useState(
     transaction?.account.id ?? accounts.find((account) => !account.isArchived)?.id ?? '',
   );
@@ -50,6 +50,7 @@ export function TransactionForm({
   const [occurredOn, setOccurredOn] = useState(transaction?.occurredOn ?? todayIsoDate());
   const [notes, setNotes] = useState(transaction?.notes ?? '');
   const [error, setError] = useState('');
+  const linkedToSavings = Boolean(transaction?.linkedSavingsGoalId);
 
   const availableAccounts = useMemo(
     () =>
@@ -91,6 +92,17 @@ export function TransactionForm({
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setError('');
+
+    // A linked contribution uses this transfer's original monetary snapshot.
+    // Notes remain editable without re-converting or rounding any amount.
+    if (linkedToSavings) {
+      try {
+        await onSubmit({ notes: notes.trim() || null });
+      } catch (caught: unknown) {
+        setError(caught instanceof Error ? caught.message : 'The notes could not be saved.');
+      }
+      return;
+    }
 
     if (!/^\d+(?:\.\d{1,4})?$/.test(amount) || Number(amount) <= 0) {
       setError('Enter an amount greater than zero.');
@@ -136,9 +148,13 @@ export function TransactionForm({
         <Notice message="Create an active account before adding a transaction." tone="error" />
       ) : null}
 
+      {linkedToSavings ? (
+        <Notice message="This transfer is linked to a savings goal. You can edit its notes. To change its amount, date, or accounts, first remove its contribution from the goal; the transfer itself will remain." />
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field htmlFor="transaction-type" label="Transaction type">
           <Select
+            disabled={linkedToSavings}
             id="transaction-type"
             onChange={(event) => changeType(event.target.value as TransactionType)}
             value={type}
@@ -155,6 +171,7 @@ export function TransactionForm({
         >
           <Input
             autoFocus
+            disabled={linkedToSavings}
             id="transaction-amount"
             inputMode="decimal"
             onChange={(event) => setAmount(event.target.value)}
@@ -166,6 +183,7 @@ export function TransactionForm({
 
       <Field htmlFor="source-account" label={type === 'TRANSFER' ? 'Source account' : 'Account'}>
         <Select
+          disabled={linkedToSavings}
           id="source-account"
           onChange={(event) => changeSourceAccount(event.target.value)}
           value={accountId}
@@ -183,6 +201,7 @@ export function TransactionForm({
       {type === 'TRANSFER' ? (
         <Field htmlFor="destination-account" label="Destination account">
           <Select
+            disabled={linkedToSavings}
             id="destination-account"
             onChange={(event) => setDestinationAccountId(event.target.value)}
             value={destinationAccountId}
@@ -201,6 +220,7 @@ export function TransactionForm({
       ) : (
         <Field htmlFor="transaction-category" label="Category">
           <Select
+            disabled={linkedToSavings}
             id="transaction-category"
             onChange={(event) => setCategoryId(event.target.value)}
             value={categoryId}
@@ -218,6 +238,7 @@ export function TransactionForm({
 
       <Field htmlFor="transaction-date" label="Date">
         <Input
+          disabled={linkedToSavings}
           id="transaction-date"
           onChange={(event) => setOccurredOn(event.target.value)}
           type="date"
@@ -225,12 +246,14 @@ export function TransactionForm({
         />
       </Field>
 
-      <CurrencyConversionPreview
-        amount={amount}
-        effectiveOn={occurredOn}
-        sourceCurrencyCode={sourceAccount?.currencyCode}
-        targetCurrencyCode={previewTargetCurrency}
-      />
+      {!linkedToSavings ? (
+        <CurrencyConversionPreview
+          amount={amount}
+          effectiveOn={occurredOn}
+          sourceCurrencyCode={sourceAccount?.currencyCode}
+          targetCurrencyCode={previewTargetCurrency}
+        />
+      ) : null}
 
       <Field htmlFor="transaction-notes" label="Notes" hint="Optional, up to 500 characters.">
         <Textarea

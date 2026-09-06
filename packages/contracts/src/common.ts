@@ -112,3 +112,8 @@ export interface ApiPaginatedResponse<T> {
 }
 
 export type ApiResponse<T> = ApiSuccessResponse<T> | ApiErrorResponse;
+
+export interface PageDto<T> {
+  items: T[];
+  meta: PaginationMeta;
+}

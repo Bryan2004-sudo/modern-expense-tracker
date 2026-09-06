@@ -1,0 +1,41 @@
+name: Generate recurring transactions
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+permissions: {}
+concurrency:
+  group: ledgerly-recurring-transactions
+  cancel-in-progress: false
+jobs:
+  generate:
+    if: vars.ENABLE_RECURRING_JOB == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger the authenticated, idempotent API job
+        env:
+          API_URL: ${{ secrets.LEDGERLY_API_URL }}
+          JOB_SECRET: ${{ secrets.LEDGERLY_CRON_JOB_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$API_URL" in https://*) ;; *) echo 'A deployed HTTPS API URL is required.'; exit 1 ;; esac
+          test ${#JOB_SECRET} -ge 32 || { echo 'Configure the job secret.'; exit 1; }
+          # The secret is never placed into logs or a query string. Retry-safe:
+          # duplicate requests cannot create a second occurrence.
+          response=$(mktemp)
+          trap 'rm -f "$response"' EXIT
+          curl --silent --show-error --fail --connect-timeout 20 --max-time 120 \
+            --retry 2 --retry-delay 10 --retry-all-errors \
+            -H "Authorization: Bearer $JOB_SECRET" -H 'Content-Type: application/json' \
+            --data '{}' "${API_URL%/}/api/v1/internal/jobs/recurring-transactions" -o "$response"
+          # The response contains aggregate counts only, no financial notes.
+          python3 - "$response" <<'PYTHON'
+          import json, sys
+          with open(sys.argv[1], encoding='utf-8') as stream:
+              payload = json.load(stream)
+          data = payload.get('data', {})
+          print({key: data.get(key) for key in ('generated', 'failed', 'skipped', 'hasMore')})
+          sys.exit(1 if not payload.get('success') or data.get('failed', 0) else 0)
+          PYTHON

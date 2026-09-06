@@ -29,6 +29,7 @@ function optionalRate(value: string | null): string | null {
 function toDto(transaction: TransactionRecord): TransactionDto {
   return {
     id: transaction.id,
+    linkedSavingsGoalId: transaction.linkedSavingsGoalId ?? null,
     type: transaction.type,
     amount: new Decimal(transaction.amount).toFixed(4),
     currencyCode: transaction.currencyCode,
@@ -87,10 +88,18 @@ export class TransactionService {
   }
 
   public async create(userId: string, input: CreateTransactionInput): Promise<TransactionDto> {
+    return toDto(await this.repository.create(await this.prepare(userId, input)));
+  }
+
+  /** Validate and price a transaction without writing it. Recurring generation
+   * commits this record and its occurrence in one database transaction. */
+  public async prepare(
+    userId: string,
+    input: CreateTransactionInput,
+  ): Promise<SaveTransactionRecord> {
     const canonical = createTransactionSchema.parse(input);
     const references = await this.validateReferences(userId, canonical);
-    const save = await this.toSaveRecord(userId, canonical, references);
-    return toDto(await this.repository.create(save));
+    return this.toSaveRecord(userId, canonical, references);
   }
 
   public async update(
@@ -112,28 +121,41 @@ export class TransactionService {
       notes: input.notes !== undefined ? input.notes : current.notes,
     });
 
+    const financialChange = !this.shouldPreserveSnapshot(merged, current);
+    if (financialChange && current.linkedSavingsGoalId) {
+      throw new AppError(
+        409,
+        'SAVINGS_LINK_LOCKED',
+        'Remove this transfer from its savings goal before changing its amount, accounts, date, or type. You can still edit its notes.',
+      );
+    }
     const references = await this.validateReferences(userId, merged, current);
     const save = await this.toSaveRecord(userId, merged, references, current);
     return toDto(
-      await this.repository.update(userId, id, {
-        type: save.type,
-        amount: save.amount,
-        currencyCode: save.currencyCode,
-        baseCurrencyCode: save.baseCurrencyCode,
-        exchangeRateToBase: save.exchangeRateToBase,
-        baseAmount: save.baseAmount,
-        exchangeRateEffectiveOn: save.exchangeRateEffectiveOn,
-        exchangeRateProvider: save.exchangeRateProvider,
-        destinationAmount: save.destinationAmount,
-        destinationCurrencyCode: save.destinationCurrencyCode,
-        destinationExchangeRateToBase: save.destinationExchangeRateToBase,
-        destinationBaseAmount: save.destinationBaseAmount,
-        accountId: save.accountId,
-        destinationAccountId: save.destinationAccountId,
-        categoryId: save.categoryId,
-        occurredOn: save.occurredOn,
-        notes: save.notes,
-      }),
+      await this.repository.update(
+        userId,
+        id,
+        {
+          type: save.type,
+          amount: save.amount,
+          currencyCode: save.currencyCode,
+          baseCurrencyCode: save.baseCurrencyCode,
+          exchangeRateToBase: save.exchangeRateToBase,
+          baseAmount: save.baseAmount,
+          exchangeRateEffectiveOn: save.exchangeRateEffectiveOn,
+          exchangeRateProvider: save.exchangeRateProvider,
+          destinationAmount: save.destinationAmount,
+          destinationCurrencyCode: save.destinationCurrencyCode,
+          destinationExchangeRateToBase: save.destinationExchangeRateToBase,
+          destinationBaseAmount: save.destinationBaseAmount,
+          accountId: save.accountId,
+          destinationAccountId: save.destinationAccountId,
+          categoryId: save.categoryId,
+          occurredOn: save.occurredOn,
+          notes: save.notes,
+        },
+        { requireUnlinked: financialChange },
+      ),
     );
   }
 

@@ -2,7 +2,8 @@ import { PrismaBudgetRepository } from '../src/modules/budgets/budget.repository
 import { budgetCategoryId, budgetOwner, budgetRecord } from './helpers/budget.fixtures';
 
 const mockTransaction = {
-  budget: { findMany: jest.fn() },
+  budget: { findMany: jest.fn(), create: jest.fn() },
+  $queryRaw: jest.fn(),
   transaction: { groupBy: jest.fn() },
 };
 const mockPrisma = {
@@ -17,6 +18,7 @@ jest.mock('../src/infrastructure/database/prisma', () => ({ getPrisma: () => moc
 describe('budget persistence query contracts (mocked Prisma)', () => {
   beforeEach(() => {
     mockTransaction.budget.findMany.mockResolvedValue([]);
+    mockTransaction.$queryRaw.mockResolvedValue([{ base_currency: 'PHP' }]);
     mockTransaction.transaction.groupBy.mockResolvedValue([]);
   });
   it('queries saved base amounts for the owner, expense categories, and half-open month only', async () => {
@@ -57,7 +59,7 @@ describe('budget persistence query contracts (mocked Prisma)', () => {
     expect(mockTransaction.transaction.groupBy).not.toHaveBeenCalled();
   });
   it('rechecks owner and active expense category in the create write', async () => {
-    mockPrisma.budget.create.mockResolvedValue(budgetRecord());
+    mockTransaction.budget.create.mockResolvedValue(budgetRecord());
     await new PrismaBudgetRepository().create({
       userId: budgetOwner.id,
       categoryId: budgetCategoryId,
@@ -65,7 +67,7 @@ describe('budget persistence query contracts (mocked Prisma)', () => {
       monthStart: new Date('2026-09-01'),
       currencyCode: 'PHP',
     });
-    expect(mockPrisma.budget.create).toHaveBeenCalledWith(
+    expect(mockTransaction.budget.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           user: { connect: { id: budgetOwner.id } },

@@ -416,15 +416,19 @@ describe('actual PrismaBudgetRepository query shape with mocked client', () => {
   });
   it('checks owner and category eligibility in the write query', async () => {
     setClient({
-      budget: {
-        create: async (args) => {
-          assert.deepEqual(args.data.category, {
-            connect: { id: category.id, userId: owner.id, type: 'EXPENSE', isArchived: false },
-          });
-          assert.deepEqual(args.data.user, { connect: { id: owner.id } });
-          return budget;
-        },
-      },
+      $transaction: async (callback) =>
+        callback({
+          $queryRaw: async () => [{ base_currency: 'PHP' }],
+          budget: {
+            create: async (args) => {
+              assert.deepEqual(args.data.category, {
+                connect: { id: category.id, userId: owner.id, type: 'EXPENSE', isArchived: false },
+              });
+              assert.deepEqual(args.data.user, { connect: { id: owner.id } });
+              return budget;
+            },
+          },
+        }),
     });
     await new PrismaBudgetRepository().create({
       userId: owner.id,

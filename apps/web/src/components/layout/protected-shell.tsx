@@ -9,6 +9,10 @@ import {
   X,
   ArrowLeftRight,
   LogOut,
+  Repeat2,
+  Target,
+  ChartNoAxesCombined,
+  Settings2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -27,6 +31,10 @@ const navigation = [
   { href: '/accounts', label: 'Accounts', icon: WalletCards },
   { href: '/categories', label: 'Categories', icon: Tags },
   { href: '/budgets', label: 'Budgets', icon: SlidersHorizontal },
+  { href: '/recurring', label: 'Recurring', icon: Repeat2 },
+  { href: '/savings-goals', label: 'Savings goals', icon: Target },
+  { href: '/analytics', label: 'Reports & charts', icon: ChartNoAxesCombined },
+  { href: '/settings', label: 'Preferences', icon: Settings2 },
 ];
 
 export function ProtectedShell({ children }: { children: ReactNode }) {
@@ -91,7 +99,7 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
             <X className="h-5 w-5" />
           </Button>
         </div>
-        <nav className="mt-10 space-y-1">
+        <nav className="mt-7 min-h-0 flex-1 space-y-1 overflow-y-auto">
           {navigation.map((item) => {
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
             const Icon = item.icon;
@@ -110,7 +118,7 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        <div className="mt-auto rounded-2xl bg-white/5 p-3">
+        <div className="mt-auto rounded-2xl bg-white/5 p-3 mt-4">
           <p className="truncate text-sm font-semibold">{user.displayName ?? 'Ledgerly user'}</p>
           <p className="truncate text-xs text-slate-400">{user.email}</p>
           <Button

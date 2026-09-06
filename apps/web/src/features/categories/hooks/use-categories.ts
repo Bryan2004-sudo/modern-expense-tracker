@@ -20,6 +20,9 @@ function useRefreshCategories() {
   const client = useQueryClient();
   return async () => {
     await Promise.all([
+      client.invalidateQueries({ queryKey: ['analytics'] }),
+      client.invalidateQueries({ queryKey: ['recurring'] }),
+      client.invalidateQueries({ queryKey: ['savings-goals'] }),
       client.invalidateQueries({ queryKey: queryKeys.budgets }),
       client.invalidateQueries({ queryKey: ['categories'] }),
       client.invalidateQueries({ queryKey: ['transactions'] }),

@@ -34,7 +34,7 @@ function repository(): jest.Mocked<AccountRepository> {
     findUserBaseCurrency: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
-    countTransactions: jest.fn(),
+    countReferences: jest.fn(),
     delete: jest.fn(),
   };
 }
@@ -115,7 +115,7 @@ describe('AccountService', () => {
     const mock = repository();
     const currency = createCurrencyServiceMock();
     mock.findById.mockResolvedValue(record());
-    mock.countTransactions.mockResolvedValue(3);
+    mock.countReferences.mockResolvedValue(3);
     mock.update.mockResolvedValue(record({ isArchived: true }));
     const service = new AccountService(mock, currency);
 

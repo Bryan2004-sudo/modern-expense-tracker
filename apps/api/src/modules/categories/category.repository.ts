@@ -26,7 +26,7 @@ function toRecord(category: {
   isArchived: boolean;
   createdAt: Date;
   updatedAt: Date;
-  _count: { transactions: number; budgets: number };
+  _count: { transactions: number; budgets: number; recurringTransactionTemplates: number };
 }): CategoryRecord {
   return {
     id: category.id,
@@ -38,6 +38,7 @@ function toRecord(category: {
     isArchived: category.isArchived,
     usageCount: category._count.transactions,
     budgetCount: category._count.budgets,
+    recurringCount: category._count.recurringTransactionTemplates,
     createdAt: category.createdAt,
     updatedAt: category.updatedAt,
   };
@@ -46,7 +47,7 @@ function toRecord(category: {
 export class PrismaCategoryRepository implements CategoryRepository {
   private readonly prisma = getPrisma();
   private readonly includeCount = {
-    _count: { select: { transactions: true, budgets: true } },
+    _count: { select: { transactions: true, budgets: true, recurringTransactionTemplates: true } },
   } as const;
 
   public async findAll(

@@ -2,6 +2,8 @@ import type { ListTransactionsQuery, TransactionType } from '@expense-tracker/co
 import Decimal from 'decimal.js';
 import type { Prisma } from '../../generated/prisma/client';
 import { getPrisma } from '../../infrastructure/database/prisma';
+import { assertWritableFinancialReferences } from '../../shared/database/financial-references';
+import { AppError } from '../../shared/errors/app-error';
 import type {
   SaveTransactionRecord,
   TransactionRecord,
@@ -19,18 +21,25 @@ export interface TransactionRepository {
   findRecent(userId: string, limit: number): Promise<TransactionRecord[]>;
   findById(userId: string, id: string): Promise<TransactionRecord | null>;
   create(input: SaveTransactionRecord): Promise<TransactionRecord>;
-  update(userId: string, id: string, input: UpdateTransactionRecord): Promise<TransactionRecord>;
+  update(
+    userId: string,
+    id: string,
+    input: UpdateTransactionRecord,
+    guard?: { requireUnlinked: boolean },
+  ): Promise<TransactionRecord>;
   delete(userId: string, id: string): Promise<void>;
   getTotals(userId: string): Promise<TransactionTotalsRecord>;
 }
 
 const transactionInclude = {
+  savingsGoalContribution: { select: { savingsGoalId: true } },
   account: { select: { id: true, name: true, type: true, currencyCode: true } },
   destinationAccount: { select: { id: true, name: true, type: true, currencyCode: true } },
   category: { select: { id: true, name: true, type: true } },
 } as const;
 
 function toRecord(transaction: {
+  savingsGoalContribution?: { savingsGoalId: string } | null;
   id: string;
   userId: string;
   accountId: string;
@@ -58,6 +67,7 @@ function toRecord(transaction: {
 }): TransactionRecord {
   return {
     ...transaction,
+    linkedSavingsGoalId: transaction.savingsGoalContribution?.savingsGoalId ?? null,
     amount: transaction.amount.toString(),
     currencyCode: transaction.currencyCode.trim(),
     baseCurrencyCode: transaction.baseCurrencyCode.trim(),
@@ -157,24 +167,38 @@ export class PrismaTransactionRepository implements TransactionRepository {
   }
 
   public async create(input: SaveTransactionRecord): Promise<TransactionRecord> {
-    const transaction = await this.prisma.transaction.create({
-      data: input,
-      include: transactionInclude,
+    return this.prisma.$transaction(async (tx) => {
+      await assertWritableFinancialReferences(tx, input);
+      return toRecord(await tx.transaction.create({ data: input, include: transactionInclude }));
     });
-    return toRecord(transaction);
   }
 
   public async update(
     userId: string,
     id: string,
     input: UpdateTransactionRecord,
+    guard?: { requireUnlinked: boolean },
   ): Promise<TransactionRecord> {
-    const transaction = await this.prisma.transaction.update({
-      where: { id, userId },
-      data: input,
-      include: transactionInclude,
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM transactions WHERE id = ${id}::uuid AND user_id = ${userId}::uuid FOR UPDATE`;
+      if (
+        guard?.requireUnlinked &&
+        (await tx.savingsGoalContribution.count({ where: { transactionId: id } })) > 0
+      ) {
+        throw new AppError(
+          409,
+          'SAVINGS_LINK_LOCKED',
+          'Remove the savings-goal link before changing this transfer.',
+        );
+      }
+      return toRecord(
+        await tx.transaction.update({
+          where: { id, userId },
+          data: input,
+          include: transactionInclude,
+        }),
+      );
     });
-    return toRecord(transaction);
   }
 
   public async delete(userId: string, id: string): Promise<void> {

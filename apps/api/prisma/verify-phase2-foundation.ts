@@ -1,3 +1,5 @@
+import { resolve } from 'node:path';
+import { config as loadDotEnv } from 'dotenv';
 import { disconnectPrisma, getPrisma } from '../src/infrastructure/database/prisma';
 
 interface ValidationCounts {
@@ -9,6 +11,23 @@ interface ValidationCounts {
 }
 
 async function verify(): Promise<void> {
+  // This command runs separately from server.ts, so it must load the API's
+  // environment itself. Resolve relative to this script, not the terminal.
+  // Keep dotenv's default precedence: an explicitly supplied process variable
+  // wins over the file, just as it does when the API server starts.
+  const loadedEnvironment = loadDotEnv({ path: resolve(__dirname, '../.env') });
+
+  if (!process.env.DATABASE_URL?.trim()) {
+    if (loadedEnvironment.error) {
+      throw new Error(
+        'Could not read apps/api/.env and DATABASE_URL is not set. Check the API environment file.',
+      );
+    }
+
+    // Do not silently use environment.ts's development fallback credentials.
+    throw new Error('DATABASE_URL is missing. Set it in apps/api/.env before verification.');
+  }
+
   const prisma = getPrisma();
   const rows = await prisma.$queryRaw<ValidationCounts[]>`
     SELECT

@@ -27,10 +27,14 @@
     "verify:phase2-foundation": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "verify:phase2-currency": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "verify:phase2-budget": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm verify:budget-core && pnpm build",
-    "verify:budget-core": "node --test scripts/budget-core.test.cjs"
+    "verify:budget-core": "node --test scripts/budget-core.test.cjs",
+    "verify:phase2-core": "node --test scripts/budget-core.test.cjs scripts/phase2-core.test.cjs",
+    "verify:phase2": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm verify:phase2-core && pnpm build",
+    "test:phase2-db": "pnpm prepare:workspace && pnpm --filter @expense-tracker/api run test:phase2-db",
+    "jobs:recurring": "pnpm prepare:workspace && pnpm --filter @expense-tracker/api run jobs:recurring"
   },
   "devDependencies": {
-    "@next/eslint-plugin-next": "15.5.2",
+    "@next/eslint-plugin-next": "15.5.24",
     "@typescript-eslint/eslint-plugin": "8.42.0",
     "@typescript-eslint/parser": "8.42.0",
     "eslint": "8.57.1",

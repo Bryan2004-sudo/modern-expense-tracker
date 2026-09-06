@@ -15,6 +15,7 @@ export function useBudgetSummary(month: string) {
     queryFn: ({ signal }) => getBudgetSummary(month, signal),
     enabled: Boolean(user && month),
     staleTime: 15_000,
+    refetchInterval: 60_000,
     refetchOnWindowFocus: true,
   });
 }

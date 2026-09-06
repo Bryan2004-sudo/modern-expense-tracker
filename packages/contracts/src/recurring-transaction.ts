@@ -23,9 +23,13 @@ export type RecurringOccurrenceStatus = z.infer<typeof recurringOccurrenceStatus
 export const recurringTransactionIdParamsSchema = z.object({ id: uuidSchema });
 export type RecurringTransactionIdParams = z.infer<typeof recurringTransactionIdParamsSchema>;
 
-export const listRecurringTransactionsQuerySchema = z.object({
-  status: recurringTransactionStatusSchema.optional(),
-});
+export const listRecurringTransactionsQuerySchema = z
+  .object({
+    status: recurringTransactionStatusSchema.optional(),
+    page: z.coerce.number().int().min(1).max(1000000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .strict();
 export type ListRecurringTransactionsQuery = z.infer<typeof listRecurringTransactionsQuerySchema>;
 
 const recurringShape = {
@@ -40,7 +44,10 @@ const recurringShape = {
   dayOfWeek: z.coerce.number().int().min(1).max(7).nullable().optional(),
   dayOfMonth: z.coerce.number().int().min(1).max(31).nullable().optional(),
   monthOfYear: z.coerce.number().int().min(1).max(12).nullable().optional(),
-  startOn: isoDateSchema,
+  startOn: isoDateSchema.refine(
+    (value) => value >= '1900-01-01' && value <= '9998-12-31',
+    'Choose a start date from 1900 to 9998.',
+  ),
   endOn: isoDateSchema.nullable().optional(),
   timeZone: ianaTimeZoneSchema,
 };
@@ -156,6 +163,7 @@ function addRecurringShapeIssues(
 
 export const createRecurringTransactionSchema = z
   .object(recurringShape)
+  .strict()
   .superRefine(addRecurringShapeIssues);
 export type CreateRecurringTransactionInput = z.infer<typeof createRecurringTransactionSchema>;
 
@@ -180,6 +188,12 @@ export const updateRecurringTransactionSchema = z
 export type UpdateRecurringTransactionInput = z.infer<typeof updateRecurringTransactionSchema>;
 
 export interface RecurringTransactionDto {
+  currencyCode: string;
+  accountName: string;
+  destinationAccountName: string | null;
+  categoryName: string | null;
+  nextScheduledOn: string | null;
+  lastFailure: string | null;
   id: string;
   type: TransactionType;
   amount: string;
@@ -213,4 +227,20 @@ export interface RecurringOccurrenceDto {
   processedAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export const recurringOccurrencesQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).max(1000000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .strict();
+export type RecurringOccurrencesQuery = z.infer<typeof recurringOccurrencesQuerySchema>;
+export const emptyActionSchema = z.object({}).strict();
+export interface RecurringRunResultDto {
+  generated: number;
+  failed: number;
+  skipped: number;
+  processed: number;
+  hasMore: boolean;
 }

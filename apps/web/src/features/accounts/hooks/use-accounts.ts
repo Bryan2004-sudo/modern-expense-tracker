@@ -8,6 +8,7 @@ import { createAccount, deleteAccount, listAccounts, updateAccount } from '../ap
 export function useAccounts(includeArchived = false) {
   return useQuery({
     queryKey: queryKeys.accounts(includeArchived),
+    refetchInterval: 60_000,
     queryFn: () => listAccounts(includeArchived),
   });
 }
@@ -16,6 +17,9 @@ function useRefreshAccounts() {
   const client = useQueryClient();
   return async () => {
     await Promise.all([
+      client.invalidateQueries({ queryKey: ['analytics'] }),
+      client.invalidateQueries({ queryKey: ['recurring'] }),
+      client.invalidateQueries({ queryKey: ['savings-goals'] }),
       client.invalidateQueries({ queryKey: ['accounts'] }),
       client.invalidateQueries({ queryKey: queryKeys.dashboard }),
       client.invalidateQueries({ queryKey: ['transactions'] }),

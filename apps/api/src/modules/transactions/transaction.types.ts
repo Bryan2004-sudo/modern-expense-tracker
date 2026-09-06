@@ -14,6 +14,7 @@ export interface TransactionCategoryRecord {
 }
 
 export interface TransactionRecord {
+  linkedSavingsGoalId?: string | null;
   id: string;
   userId: string;
   accountId: string;

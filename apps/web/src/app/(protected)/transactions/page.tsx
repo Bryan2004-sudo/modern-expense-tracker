@@ -141,7 +141,9 @@ export default function TransactionsPage() {
   async function remove(transaction: TransactionDto): Promise<void> {
     if (
       !window.confirm(
-        'Delete this transaction permanently? This will immediately change account balances.',
+        transaction.linkedSavingsGoalId
+          ? 'Delete this transaction permanently? Account balances will change and its linked savings contribution will also be removed.'
+          : 'Delete this transaction permanently? This will immediately change account balances.',
       )
     ) {
       return;
