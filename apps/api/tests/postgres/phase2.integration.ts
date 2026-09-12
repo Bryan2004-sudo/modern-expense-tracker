@@ -11,10 +11,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { SaveTransactionRecord } from '../../src/modules/transactions/transaction.types';
-
 const TEST_DATABASE_NAME = 'ledgerly_phase2_test';
 let activeStage = 'validate test configuration';
-
 // Print only fixed messages selected by known codes. Do NOT print error.message,
 // stack, stdout, stderr, environment variables or a database connection URL.
 const ERROR_HINTS: Readonly<Record<string, string>> = {
@@ -91,7 +89,6 @@ const ERROR_HINTS: Readonly<Record<string, string>> = {
   ERR_ASSERTION:
     'A real integration assertion failed. Preserve the STEP label above; do not remove or relax the assertion.',
 };
-
 class IntegrationSetupError extends Error {
   constructor(
     readonly code: string,
@@ -101,12 +98,10 @@ class IntegrationSetupError extends Error {
     this.name = 'IntegrationSetupError';
   }
 }
-
 function stage(label: string): void {
   activeStage = label;
   console.info(`STEP ${label}`);
 }
-
 function diagnosticCodes(error: unknown): string[] {
   const codes = new Set<string>();
   const visited = new Set<object>();
@@ -154,7 +149,6 @@ function diagnosticCodes(error: unknown): string[] {
   inspect(error, 0);
   return [...codes];
 }
-
 function reportFailure(label: string, error: unknown, prefix = 'FAIL'): void {
   console.error(`${prefix} stage: ${label}`);
   const codes = diagnosticCodes(error);
@@ -165,7 +159,6 @@ function reportFailure(label: string, error: unknown, prefix = 'FAIL'): void {
   }
   for (const code of codes) console.error(`Code: ${code}. ${ERROR_HINTS[code]}`);
 }
-
 async function verifyTestConnection(url: string): Promise<void> {
   // pg is already an API dependency. SELECT only: no migrations or writes yet.
   const { Client } = await import('pg');
@@ -176,9 +169,9 @@ async function verifyTestConnection(url: string): Promise<void> {
   });
   try {
     await client.connect();
-    const result = await client.query<{ database_name: string }>(
-      'SELECT current_database() AS database_name',
-    );
+    const result = await client.query<{
+      database_name: string;
+    }>('SELECT current_database() AS database_name');
     if (result.rows[0]?.database_name !== TEST_DATABASE_NAME) {
       throw new IntegrationSetupError('WRONG_TEST_DATABASE');
     }
@@ -187,7 +180,6 @@ async function verifyTestConnection(url: string): Promise<void> {
     await client.end().catch(() => undefined);
   }
 }
-
 async function main(): Promise<void> {
   stage('validate test configuration');
   const url = process.env.PHASE2_TEST_DATABASE_URL;
@@ -208,12 +200,10 @@ async function main(): Promise<void> {
     if (error instanceof IntegrationSetupError) throw error;
     throw new IntegrationSetupError('TEST_URL_INVALID');
   }
-
   // Environment changes below are inside this test process, not your .env file.
   process.env.DATABASE_URL = url;
   process.env.NODE_ENV = 'test';
   process.env.RECURRING_WORKER_ENABLED = 'false';
-
   // Resolve relative to THIS file, not the terminal's current directory.
   const apiRoot = resolve(__dirname, '../..');
   const cli = resolve(apiRoot, 'node_modules/prisma/build/index.js');
@@ -221,11 +211,9 @@ async function main(): Promise<void> {
   stage('locate the API Prisma CLI and configuration');
   if (!existsSync(cli)) throw new IntegrationSetupError('PRISMA_CLI_MISSING');
   if (!existsSync(config)) throw new IntegrationSetupError('PRISMA_CONFIG_MISSING');
-
   stage('connect to ledgerly_phase2_test (read-only preflight)');
   await verifyTestConnection(url);
   console.info('PASS connection to the separate ledgerly_phase2_test database');
-
   stage('apply existing migrations to ledgerly_phase2_test');
   try {
     execFileSync(process.execPath, [cli, 'migrate', 'deploy', '--config', config], {
@@ -524,6 +512,82 @@ async function main(): Promise<void> {
     );
     check('base currency is locked when financial records exist');
     assert.ok(expense.id);
+    if (process.env.LEDGERLY_PHASE3_DB_CHECKS === 'true') {
+      // Phase 3 reuses the SAME opt-in guard and isolated test-user cleanup.
+      // This never selects the application's normal database as a fallback.
+      stage('Phase 3 complete-period export repository and owner isolation');
+      const { PrismaReportRepository } = await import(
+        '../../src/modules/reports/report.repository'
+      );
+      const { ReportService } = await import('../../src/modules/reports/report.service');
+      const { FileReportRenderer } = await import('../../src/modules/reports/report.renderer');
+      const { InsightsService } = await import('../../src/modules/insights/insights.service');
+      const { PrismaInsightsRepository } = await import(
+        '../../src/modules/insights/insights.repository'
+      );
+      // ExcelJS is CommonJS: native import() exposes its API on default.
+      // tsx preserves import(), unlike tsc's CommonJS output. Use the same
+      // reliable import in both runtimes; named Workbook may be undefined.
+      const { default: ExcelJS } = await import('exceljs');
+      await db.transaction.createMany({
+        data: Array.from({ length: 126 }, () => ({
+          ...prepared,
+          amount: '0.0001',
+          baseAmount: '0.0001',
+          notes: '=UNTRUSTED NOTE',
+        })),
+      });
+      const reportRepository = new PrismaReportRepository();
+      const from = new Date('2026-09-01T00:00:00Z'),
+        to = new Date('2026-10-01T00:00:00Z');
+      const rows = await reportRepository.list(ownerId, from, to, false, 10001);
+      assert.equal(rows.length, 127);
+      assert.ok(rows.every((row) => row.notes === null));
+      assert.equal((await reportRepository.list(otherId, from, to, true, 10001)).length, 0);
+      check(
+        'exports include more than one table page, keep archived history, exclude another owner, and omit notes by default',
+      );
+      stage('Phase 3 insight totals from owned historical database snapshots');
+      const reportingOwner = { id: ownerId, baseCurrency: 'PHP', timeZone: 'Asia/Manila' };
+      const insights = await new InsightsService(new PrismaInsightsRepository()).overview(
+        reportingOwner,
+        { period: 'MONTHLY', date: '2026-09-08' },
+      );
+      assert.equal(insights.current.totalExpense, '100.0126');
+      assert.equal(insights.current.transactionCount, 127);
+      assert.equal(insights.previous?.totalExpense, '0.0000');
+      assert.equal(insights.expenseChangePercentage, null);
+      assert.equal(insights.method, 'RULE_BASED');
+      check(
+        'rule-based insights reuse exact historical amounts and never invent a percentage against zero',
+      );
+      stage('Phase 3 Excel export encodes all selected rows');
+      const reports = new ReportService(reportRepository, new FileReportRenderer());
+      const xlsx = await reports.export(reportingOwner, {
+        period: 'MONTHLY',
+        date: '2026-09-08',
+        format: 'XLSX',
+        includeNotes: true,
+      });
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(Uint8Array.from(xlsx.bytes).buffer);
+      assert.equal(workbook.getWorksheet('Transactions')?.rowCount, 128);
+      assert.equal(workbook.getWorksheet('Summary')?.getCell('B8').value, 100.0126);
+      const notes = workbook.getWorksheet('Transactions')?.getColumn(18).values ?? [];
+      assert.ok(notes.includes("'=UNTRUSTED NOTE"));
+      check('real XLSX contains all 127 ledger records, correct totals, and literal opt-in notes');
+      stage('Phase 3 PDF export from the same historical ledger');
+      const pdf = await reports.export(reportingOwner, {
+        period: 'MONTHLY',
+        date: '2026-09-08',
+        format: 'PDF',
+        includeNotes: false,
+      });
+      assert.equal(pdf.bytes.subarray(0, 5).toString(), '%PDF-');
+      assert.ok(pdf.bytes.byteLength > 1000);
+      assert.equal(pdf.mime, 'application/pdf');
+      check('real PDF encoder produces a complete-period binary document');
+    }
   } catch (error: unknown) {
     // Do not let cleanup replace the original test failure.
     failed = true;
@@ -564,9 +628,10 @@ async function main(): Promise<void> {
     }
   }
   if (failed) throw originalError;
-  console.info(`PostgreSQL Phase 2 integration: ${passed} checks passed.`);
+  console.info(
+    `PostgreSQL ${process.env.LEDGERLY_PHASE3_DB_CHECKS === 'true' ? 'Phase 2 + Phase 3' : 'Phase 2'} integration: ${passed} checks passed.`,
+  );
 }
-
 void main().catch((error: unknown) => {
   reportFailure(activeStage, error);
   console.error(

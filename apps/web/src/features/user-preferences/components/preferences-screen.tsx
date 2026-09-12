@@ -1,4 +1,5 @@
 'use client';
+import { ThemeSelector } from '@/features/theme/theme-selector';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -22,7 +23,7 @@ export function PreferencesScreen() {
       apiRequest<UserPreferencesDto>('/users/me/preferences', { method: 'PATCH', body: input }),
     onSuccess: async () => {
       await Promise.all(
-        ['profile', 'budgets', 'analytics', 'dashboard'].map((key) =>
+        ['profile', 'budgets', 'analytics', 'insights', 'dashboard'].map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
         ),
       );
@@ -53,6 +54,9 @@ export function PreferencesScreen() {
         title="Preferences"
         description="Set the local calendar Ledgerly uses for current reporting periods and new recurring schedules."
       />
+      <Card>
+        <ThemeSelector />
+      </Card>
       {profile.isPending ? (
         <LoadingState />
       ) : profile.isError ? (

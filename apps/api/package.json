@@ -17,7 +17,8 @@
     "clean": "rimraf dist src/generated/prisma coverage",
     "prisma:verify-phase2": "tsx prisma/verify-phase2-foundation.ts",
     "jobs:recurring": "tsx src/jobs/run-recurring.ts",
-    "test:phase2-db": "tsx tests/postgres/phase2.integration.ts"
+    "test:phase2-db": "tsx tests/postgres/phase2.integration.ts",
+    "test:phase3-db": "tsx tests/postgres/phase3.integration.ts"
   },
   "dependencies": {
     "@expense-tracker/contracts": "workspace:*",
@@ -31,7 +32,9 @@
     "firebase-admin": "13.4.0",
     "helmet": "8.1.0",
     "pg": "8.16.3",
-    "zod": "3.25.76"
+    "zod": "3.25.76",
+    "exceljs": "4.4.0",
+    "pdfmake": "0.3.11"
   },
   "devDependencies": {
     "@types/compression": "1.8.1",

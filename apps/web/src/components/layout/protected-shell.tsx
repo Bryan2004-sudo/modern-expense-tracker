@@ -1,5 +1,4 @@
 'use client';
-
 import {
   LayoutDashboard,
   Menu,
@@ -13,10 +12,12 @@ import {
   Target,
   ChartNoAxesCombined,
   Settings2,
+  ScanLine,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { AssistantPanel } from '@/features/assistant/components/assistant-panel';
 import { signOut } from 'firebase/auth';
 import { Button } from '@/components/ui/button';
 import { LoadingState } from '@/components/ui/status';
@@ -24,10 +25,10 @@ import { useAuth } from '@/contexts/auth-context';
 import { getFirebaseAuth } from '@/lib/firebase/client';
 import { cn } from '@/lib/utils/cn';
 import { useUiStore } from '@/stores/ui-store';
-
 const navigation = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/transactions', label: 'Transactions', icon: ArrowLeftRight },
+  { href: '/receipts', label: 'Scan receipt', icon: ScanLine },
   { href: '/accounts', label: 'Accounts', icon: WalletCards },
   { href: '/categories', label: 'Categories', icon: Tags },
   { href: '/budgets', label: 'Budgets', icon: SlidersHorizontal },
@@ -36,7 +37,6 @@ const navigation = [
   { href: '/analytics', label: 'Reports & charts', icon: ChartNoAxesCombined },
   { href: '/settings', label: 'Preferences', icon: Settings2 },
 ];
-
 export function ProtectedShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -44,11 +44,57 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
   const navigationOpen = useUiStore((state) => state.mobileNavigationOpen);
   const closeNavigation = useUiStore((state) => state.closeMobileNavigation);
   const toggleNavigation = useUiStore((state) => state.toggleMobileNavigation);
-
+  const navigationRef = useRef<HTMLElement>(null);
+  const [desktop, setDesktop] = useState(true);
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1024px)');
+    const update = () => setDesktop(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  useEffect(() => {
+    if (navigationRef.current) navigationRef.current.inert = !desktop && !navigationOpen;
+  }, [desktop, navigationOpen, user?.uid, loading]);
+  useEffect(() => {
+    if (desktop || !navigationOpen || !user) return;
+    const previous = document.activeElement;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const controls = () =>
+      Array.from(
+        navigationRef.current?.querySelectorAll<HTMLElement>(
+          'a[href],button:not(:disabled),select:not(:disabled)',
+        ) ?? [],
+      );
+    controls()[0]?.focus();
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeNavigation();
+      }
+      if (event.key !== 'Tab') return;
+      const items = controls(),
+        first = items[0],
+        last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    };
+    document.addEventListener('keydown', key);
+    return () => {
+      document.body.style.overflow = overflow;
+      document.removeEventListener('keydown', key);
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
+    };
+  }, [desktop, navigationOpen, closeNavigation, user]);
   useEffect(() => {
     if (!loading && !user) router.replace('/login');
   }, [loading, router, user]);
-
   if (loading) {
     return (
       <div className="grid min-h-screen place-items-center">
@@ -57,12 +103,10 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
     );
   }
   if (!user) return null;
-
   async function logout(): Promise<void> {
     await signOut(getFirebaseAuth());
     router.replace('/login');
   }
-
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[17rem_1fr]">
       {navigationOpen ? (
@@ -73,6 +117,10 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
         />
       ) : null}
       <aside
+        ref={navigationRef}
+        role={!desktop && navigationOpen ? 'dialog' : undefined}
+        aria-modal={!desktop && navigationOpen ? true : undefined}
+        aria-label="Main navigation"
         className={cn(
           'fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col bg-slate-950 px-4 py-5 text-white transition-transform lg:static lg:w-auto lg:translate-x-0',
           navigationOpen && 'translate-x-0',
@@ -118,7 +166,7 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        <div className="mt-auto rounded-2xl bg-white/5 p-3 mt-4">
+        <div className="mt-4 rounded-2xl bg-white/5 p-3">
           <p className="truncate text-sm font-semibold">{user.displayName ?? 'Ledgerly user'}</p>
           <p className="truncate text-xs text-slate-400">{user.email}</p>
           <Button
@@ -138,7 +186,13 @@ export function ProtectedShell({ children }: { children: ReactNode }) {
           </Button>
           <p className="font-bold text-slate-900">Ledgerly</p>
         </header>
-        <main className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">{children}</main>
+        <main
+          key={`page:${user.uid}`}
+          className="mx-auto max-w-7xl p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-24"
+        >
+          {children}
+        </main>
+        <AssistantPanel key={`assistant:${user.uid}`} />
       </div>
     </div>
   );

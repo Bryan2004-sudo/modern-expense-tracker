@@ -1,6 +1,6 @@
 'use client';
-
 import type {
+  TransactionDraft,
   AccountDto,
   CategoryDto,
   CreateTransactionInput,
@@ -18,40 +18,43 @@ import { Notice } from '@/components/ui/status';
 import { Textarea } from '@/components/ui/textarea';
 import { CurrencyConversionPreview } from '@/features/currencies/components/currency-conversion-preview';
 import { accountTypeLabel, todayIsoDate } from '@/lib/utils/format';
-
 interface TransactionFormProps {
   accounts: AccountDto[];
   categories: CategoryDto[];
   baseCurrencyCode: string;
   transaction?: TransactionDto;
+  draft?: TransactionDraft;
   submitting: boolean;
   onCancel: () => void;
   onSubmit: (input: CreateTransactionInput | UpdateTransactionInput) => Promise<void>;
 }
-
 export function TransactionForm({
   accounts,
   categories,
   baseCurrencyCode,
   transaction,
+  draft,
   submitting,
   onCancel,
   onSubmit,
 }: TransactionFormProps) {
-  const [type, setType] = useState<TransactionType>(transaction?.type ?? 'EXPENSE');
-  const [amount, setAmount] = useState(transaction?.amount ?? '');
+  const [type, setType] = useState<TransactionType>(transaction?.type ?? draft?.type ?? 'EXPENSE');
+  const [amount, setAmount] = useState(transaction?.amount ?? draft?.amount ?? '');
   const [accountId, setAccountId] = useState(
-    transaction?.account.id ?? accounts.find((account) => !account.isArchived)?.id ?? '',
+    transaction?.account.id ??
+      (draft ? '' : (accounts.find((account) => !account.isArchived)?.id ?? '')),
   );
   const [destinationAccountId, setDestinationAccountId] = useState(
     transaction?.destinationAccount?.id ?? '',
   );
   const [categoryId, setCategoryId] = useState(transaction?.category?.id ?? '');
-  const [occurredOn, setOccurredOn] = useState(transaction?.occurredOn ?? todayIsoDate());
-  const [notes, setNotes] = useState(transaction?.notes ?? '');
+  const [occurredOn, setOccurredOn] = useState(
+    transaction?.occurredOn ?? (draft ? (draft.occurredOn ?? '') : todayIsoDate()),
+  );
+  const [notes, setNotes] = useState(transaction?.notes ?? draft?.notes ?? '');
   const [error, setError] = useState('');
+  const [reviewed, setReviewed] = useState(false);
   const linkedToSavings = Boolean(transaction?.linkedSavingsGoalId);
-
   const availableAccounts = useMemo(
     () =>
       accounts.filter(
@@ -77,22 +80,33 @@ export function TransactionForm({
   );
   const previewTargetCurrency =
     type === 'TRANSFER' ? destinationAccount?.currencyCode : baseCurrencyCode;
-
   function changeType(nextType: TransactionType): void {
     setType(nextType);
     setCategoryId('');
     setDestinationAccountId('');
   }
-
   function changeSourceAccount(nextAccountId: string): void {
     setAccountId(nextAccountId);
     if (nextAccountId === destinationAccountId) setDestinationAccountId('');
   }
-
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
+    if (submitting) return;
     setError('');
-
+    if (draft && !reviewed) {
+      setError('Review the suggested details and confirm the checkbox before saving.');
+      return;
+    }
+    if (draft?.currencyCode && sourceAccount?.currencyCode !== draft.currencyCode) {
+      setError(
+        `Select an account in ${draft.currencyCode}. The suggested amount has not been converted.`,
+      );
+      return;
+    }
+    if (!occurredOn) {
+      setError('Select the actual transaction date.');
+      return;
+    }
     // A linked contribution uses this transfer's original monetary snapshot.
     // Notes remain editable without re-converting or rounding any amount.
     if (linkedToSavings) {
@@ -103,7 +117,6 @@ export function TransactionForm({
       }
       return;
     }
-
     if (!/^\d+(?:\.\d{1,4})?$/.test(amount) || Number(amount) <= 0) {
       setError('Enter an amount greater than zero.');
       return;
@@ -124,7 +137,6 @@ export function TransactionForm({
       setError('Select a category.');
       return;
     }
-
     const input: CreateTransactionInput = {
       type,
       amount,
@@ -134,16 +146,30 @@ export function TransactionForm({
       occurredOn,
       notes: notes.trim() || null,
     };
-
     try {
       await onSubmit(input);
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : 'The transaction could not be saved.');
     }
   }
-
   return (
     <form className="space-y-4" onSubmit={submit}>
+      {draft ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          <p className="font-bold">
+            {draft.source === 'RECEIPT' ? 'Receipt' : 'Assistant'} draft — not saved
+          </p>
+          <p className="mt-1">
+            Suggested currency: {draft.currencyCode ?? 'Unspecified; confirm against your account'}.
+            Account and category are never chosen automatically.
+          </p>
+          {draft.warnings.map((warning, index) => (
+            <p className="mt-1" key={index}>
+              {warning}
+            </p>
+          ))}
+        </div>
+      ) : null}
       {availableAccounts.length === 0 ? (
         <Notice message="Create an active account before adding a transaction." tone="error" />
       ) : null}
@@ -265,6 +291,18 @@ export function TransactionForm({
         />
       </Field>
 
+      {draft ? (
+        <label className="flex items-start gap-3 rounded-xl bg-slate-50 p-3 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1 h-4 w-4"
+            checked={reviewed}
+            onChange={(event) => setReviewed(event.target.checked)}
+          />
+          I checked the amount, currency, date, account, and category. Save only when I click Add
+          transaction.
+        </label>
+      ) : null}
       {error ? <Notice message={error} tone="error" /> : null}
       <div className="flex justify-end gap-2 pt-2">
         <Button onClick={onCancel} variant="secondary">

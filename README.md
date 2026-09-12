@@ -281,3 +281,17 @@ Provider quotas and hosting terms can change, so confirm them again at deploymen
 ## Phase boundary
 
 This checkpoint stops after multi-currency accounts, official rates, caching, historical snapshots, converted balances, and cross-currency transaction support are verified. The next approved Phase 2 increment is monthly category budgets. Recurring transactions, savings goals, and charts follow in separate reviewed checkpoints.
+
+## Phase 3 — current delivery
+
+Phase 3 adds optional on-device printed-receipt OCR, complete-period PDF/Excel reports,
+Light/Dark/System appearance, mobile refinements, deterministic spending insights and
+a rule-based Ledgerly Assistant. The assistant prepares reviewable drafts and retrieves
+verified summaries; it is **not a generative AI chatbot** and uses no external LLM API.
+No new application database migration is required.
+
+After updating dependencies and the lockfile, use `pnpm verify:phase3` and the dedicated
+`pnpm test:phase3-db` suite, then record actual browser acceptance results.
+See [Phase 3 design and setup](PHASE3_COMPLETE.md) and
+[Phase 3 verification checklist](PHASE3_TESTING.md) for privacy boundaries, limits,
+new dependencies, supported commands and remaining verification requirements.

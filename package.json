@@ -31,7 +31,11 @@
     "verify:phase2-core": "node --test scripts/budget-core.test.cjs scripts/phase2-core.test.cjs",
     "verify:phase2": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm verify:phase2-core && pnpm build",
     "test:phase2-db": "pnpm prepare:workspace && pnpm --filter @expense-tracker/api run test:phase2-db",
-    "jobs:recurring": "pnpm prepare:workspace && pnpm --filter @expense-tracker/api run jobs:recurring"
+    "jobs:recurring": "pnpm prepare:workspace && pnpm --filter @expense-tracker/api run jobs:recurring",
+    "prepare:ocr": "node scripts/prepare-ocr.cjs",
+    "verify:phase3-core": "node --test scripts/phase3-core.test.cjs",
+    "verify:phase3": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm verify:phase2-core && pnpm verify:phase3-core && pnpm build",
+    "test:phase3-db": "pnpm prepare:workspace && pnpm --filter @expense-tracker/api run test:phase3-db"
   },
   "devDependencies": {
     "@next/eslint-plugin-next": "15.5.24",

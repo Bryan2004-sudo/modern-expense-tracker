@@ -14,7 +14,6 @@ import {
 } from 'recharts';
 import { BudgetMoney } from '@/features/budgets/components/budget-money';
 import { Card } from '@/components/ui/card';
-
 const categoryColors = [
   '#0d9488',
   '#4f46e5',
@@ -189,7 +188,7 @@ export function AnalyticsCharts({ data }: { data: AnalyticsOverviewDto }) {
         >
           <ResponsiveContainer width="100%" height="100%" minWidth={1}>
             <BarChart data={trendData} margin={{ top: 12, right: 4, left: 0, bottom: 4 }}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--chart-grid)" />
               <XAxis
                 dataKey="label"
                 tickLine={false}
@@ -211,7 +210,7 @@ export function AnalyticsCharts({ data }: { data: AnalyticsOverviewDto }) {
                 }
               />
               <Tooltip
-                cursor={{ fill: '#f1f5f9' }}
+                cursor={{ fill: 'var(--chart-hover)' }}
                 content={<MoneyTooltip currency={data.currencyCode} />}
               />
               <Bar

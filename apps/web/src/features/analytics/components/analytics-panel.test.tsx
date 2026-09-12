@@ -1,3 +1,5 @@
+jest.mock('@/features/insights/components/insights-panel', () => ({ InsightsPanel: () => null }));
+jest.mock('@/features/exports/components/export-controls', () => ({ ExportControls: () => null }));
 import { fireEvent, render, screen } from '@testing-library/react';
 import { AnalyticsPanel } from './analytics-panel';
 const mockAnalytics = jest.fn().mockReturnValue({

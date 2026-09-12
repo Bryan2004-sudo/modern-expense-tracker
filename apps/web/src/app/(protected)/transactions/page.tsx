@@ -1,5 +1,4 @@
 'use client';
-
 import type {
   CreateTransactionInput,
   TransactionDto,
@@ -15,6 +14,7 @@ import {
   Search,
   Trash2,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,7 +37,6 @@ import {
   useUpdateTransaction,
 } from '@/features/transactions/hooks/use-transactions';
 import { formatDate } from '@/lib/utils/format';
-
 interface FilterFormState {
   search: string;
   from: string;
@@ -48,7 +47,6 @@ interface FilterFormState {
   minAmount: string;
   maxAmount: string;
 }
-
 const emptyFilters: FilterFormState = {
   search: '',
   from: '',
@@ -59,7 +57,6 @@ const emptyFilters: FilterFormState = {
   minAmount: '',
   maxAmount: '',
 };
-
 export default function TransactionsPage() {
   const [filters, setFilters] = useState<FilterFormState>(emptyFilters);
   const [appliedFilters, setAppliedFilters] = useState<TransactionFilters>({});
@@ -67,7 +64,6 @@ export default function TransactionsPage() {
   const [editing, setEditing] = useState<TransactionDto | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [notice, setNotice] = useState('');
-
   const query = useTransactions({
     ...appliedFilters,
     page,
@@ -83,21 +79,18 @@ export default function TransactionsPage() {
   const deleteMutation = useDeleteTransaction();
   const baseCurrencyCode = profile.data?.baseCurrency ?? accounts.data?.[0]?.baseCurrencyCode ?? '';
   const baseCurrencyLabel = baseCurrencyCode || 'base currency';
-
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('new') === 'true') {
       setEditing(null);
       setFormOpen(true);
     }
   }, []);
-
   function updateFilter<Key extends keyof FilterFormState>(
     key: Key,
     value: FilterFormState[Key],
   ): void {
     setFilters((current) => ({ ...current, [key]: value }));
   }
-
   function applyFilters(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     setAppliedFilters({
@@ -112,32 +105,27 @@ export default function TransactionsPage() {
     });
     setPage(1);
   }
-
   function resetFilters(): void {
     setFilters(emptyFilters);
     setAppliedFilters({});
     setPage(1);
   }
-
   function openCreate(): void {
     setEditing(null);
     setFormOpen(true);
     setNotice('');
   }
-
   function openEdit(transaction: TransactionDto): void {
     setEditing(transaction);
     setFormOpen(true);
     setNotice('');
   }
-
   async function save(input: CreateTransactionInput | UpdateTransactionInput): Promise<void> {
     if (editing) await updateMutation.mutateAsync({ id: editing.id, input });
     else await createMutation.mutateAsync(input as CreateTransactionInput);
     setFormOpen(false);
     setNotice(editing ? 'Transaction updated.' : 'Transaction added.');
   }
-
   async function remove(transaction: TransactionDto): Promise<void> {
     if (
       !window.confirm(
@@ -148,13 +136,10 @@ export default function TransactionsPage() {
     ) {
       return;
     }
-
     await deleteMutation.mutateAsync(transaction.id);
     setNotice('Transaction deleted.');
   }
-
   const hasAccounts = (accounts.data?.filter((account) => !account.isArchived).length ?? 0) > 0;
-
   return (
     <div className="space-y-6">
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -167,9 +152,17 @@ export default function TransactionsPage() {
             Record each amount in its account currency. Reports use {baseCurrencyLabel} snapshots.
           </p>
         </div>
-        <Button disabled={!hasAccounts} onClick={openCreate}>
-          <Plus className="h-4 w-4" /> Add transaction
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            className="inline-flex min-h-11 items-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-700"
+            href="/receipts"
+          >
+            Scan receipt
+          </Link>
+          <Button disabled={!hasAccounts} onClick={openCreate}>
+            <Plus className="h-4 w-4" /> Add transaction
+          </Button>
+        </div>
       </header>
 
       {!hasAccounts && !accounts.isLoading ? (
@@ -331,7 +324,6 @@ export default function TransactionsPage() {
                       : transaction.type === 'EXPENSE'
                         ? 'expense'
                         : 'transfer';
-
                   return (
                     <tr className="hover:bg-slate-50/70" key={transaction.id}>
                       <td className="whitespace-nowrap px-5 py-4 font-medium text-slate-600">

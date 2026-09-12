@@ -5,6 +5,7 @@ export async function refreshFinance(client: QueryClient): Promise<void> {
       'recurring',
       'savings-goals',
       'analytics',
+      'insights',
       'accounts',
       'categories',
       'transactions',

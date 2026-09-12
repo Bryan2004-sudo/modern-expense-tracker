@@ -10,5 +10,5 @@ export * from './recurring-transaction';
 export * from './savings-goal';
 export * from './transaction';
 export * from './user-preference';
-
 export * from './calendar';
+export * from './phase3';

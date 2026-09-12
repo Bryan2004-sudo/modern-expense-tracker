@@ -41,3 +41,175 @@ textarea {
     @apply outline-none ring-offset-2 focus-visible:ring-2 focus-visible:ring-brand-500;
   }
 }
+
+/* Phase 3 semantic surface palette. The existing light utility vocabulary is
+   mapped explicitly so every older page participates, without an invert filter. */
+:root {
+  --surface: #ffffff;
+  --canvas: #f8fafc;
+  --chart-grid: #e2e8f0;
+  --chart-tick: #475569;
+  --chart-hover: #f1f5f9;
+}
+html.dark {
+  color-scheme: dark;
+  --surface: #132034;
+  --canvas: #091321;
+  --chart-grid: #344359;
+  --chart-tick: #c2cfdf;
+  --chart-hover: #26364b;
+  background: var(--canvas);
+}
+html.dark body {
+  background:
+    radial-gradient(circle at 8% 0%, rgba(39, 159, 107, 0.1), transparent 28rem), var(--canvas);
+  color: #e9f0f7;
+}
+html.dark .bg-white {
+  background-color: var(--surface);
+}
+html.dark .bg-white\/90 {
+  background-color: rgba(19, 32, 52, 0.95);
+}
+html.dark .bg-slate-50,
+html.dark .bg-slate-100 {
+  background-color: #1c2b40;
+}
+html.dark .bg-slate-200 {
+  background-color: #33445b;
+}
+html.dark .text-slate-950,
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: #edf3fa;
+}
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+  color: #c9d6e6;
+}
+html.dark .text-slate-500 {
+  color: #aabbd0;
+}
+html.dark .text-brand-700,
+html.dark .text-brand-800,
+html.dark .text-brand-900 {
+  color: #70e0b0;
+}
+html.dark .text-emerald-700,
+html.dark .text-emerald-800,
+html.dark .text-green-700 {
+  color: #76e0b6;
+}
+html.dark .text-red-600,
+html.dark .text-red-700,
+html.dark .text-red-800,
+html.dark .text-rose-600,
+html.dark .text-rose-700,
+html.dark .text-rose-800 {
+  color: #ff9ba9;
+}
+html.dark .text-amber-700,
+html.dark .text-amber-800,
+html.dark .text-amber-900 {
+  color: #f3cf82;
+}
+html.dark .bg-rose-50,
+html.dark .bg-rose-100,
+html.dark .bg-red-50 {
+  background-color: #422133;
+}
+html.dark .bg-brand-50,
+html.dark .bg-brand-100,
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-100 {
+  background-color: #113b32;
+}
+html.dark .bg-amber-50,
+html.dark .bg-amber-100 {
+  background-color: #3f3420;
+}
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-300,
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #344359;
+}
+html.dark .border-rose-100,
+html.dark .border-rose-200 {
+  border-color: #663246;
+}
+html.dark .border-brand-100,
+html.dark .border-brand-200,
+html.dark .border-emerald-200 {
+  border-color: #276850;
+}
+html.dark .border-amber-200 {
+  border-color: #675127;
+}
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-100:hover {
+  background-color: #29394f;
+}
+html.dark .hover\:bg-white:hover {
+  background-color: #24374c;
+}
+html.dark input,
+html.dark select,
+html.dark textarea {
+  color-scheme: dark;
+}
+html.dark .focus-ring {
+  --tw-ring-offset-color: #132034;
+}
+html.dark ::selection {
+  color: #eafff5;
+  background: #216a52;
+}
+html.dark .recharts-pie-sector path {
+  stroke: var(--surface);
+}
+html.dark .recharts-text {
+  fill: var(--chart-tick);
+}
+
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  button,
+  a[role='button'] {
+    min-height: 44px;
+  }
+  main {
+    overflow-wrap: anywhere;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+html.dark .bg-white\/70,
+html.dark .bg-slate-50\/70 {
+  background-color: rgba(19, 32, 52, 0.85);
+}
+html.dark .border-white\/80,
+html.dark .border-slate-200\/80 {
+  border-color: #344359;
+}
+html.dark .text-brand-600 {
+  color: #70e0b0;
+}
+html.dark .text-rose-900 {
+  color: #ff9ba9;
+}
+html.dark .text-blue-600 {
+  color: #91bfff;
+}

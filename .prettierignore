@@ -5,3 +5,5 @@ coverage
 apps/api/src/generated/prisma
 pnpm-lock.yaml
 apps/web/next-env.d.ts
+# Generated same-origin receipt OCR assets
+apps/web/public/ocr/

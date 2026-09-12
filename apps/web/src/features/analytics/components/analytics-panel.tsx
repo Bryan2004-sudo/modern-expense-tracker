@@ -1,5 +1,8 @@
 'use client';
 import dynamic from 'next/dynamic';
+import { analyticsPeriodQuerySchema } from '@expense-tracker/contracts';
+import { ExportControls } from '@/features/exports/components/export-controls';
+import { InsightsPanel } from '@/features/insights/components/insights-panel';
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { dateInTimeZone, reportingRange, shiftReportingPeriod } from '@expense-tracker/contracts';
@@ -15,7 +18,10 @@ const Charts = dynamic(
   () => import('./analytics-charts').then((module) => module.AnalyticsCharts),
   { ssr: false, loading: () => <LoadingState label="Preparing charts…" /> },
 );
-const periods: { value: ReportingPeriod; label: string }[] = [
+const periods: {
+  value: ReportingPeriod;
+  label: string;
+}[] = [
   { value: 'WEEKLY', label: 'Weekly' },
   { value: 'MONTHLY', label: 'Monthly' },
   { value: 'ANNUAL', label: 'Annual' },
@@ -27,7 +33,24 @@ export function AnalyticsPanel() {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
-    const timer = window.setInterval(() => setClock(new Date()), 60_000);
+    const params = new URLSearchParams(window.location.search);
+    const apply = (value: unknown) => {
+      const parsed = analyticsPeriodQuerySchema.safeParse(value);
+      if (parsed.success) {
+        setPeriod(parsed.data.period);
+        setSelectedDate(parsed.data.date ?? null);
+      }
+    };
+    if (params.has('period'))
+      apply({ period: params.get('period'), date: params.get('date') ?? undefined });
+    const select = (event: Event) => {
+      if (event instanceof CustomEvent) apply(event.detail);
+    };
+    window.addEventListener('ledgerly-report-selection', select);
+    return () => window.removeEventListener('ledgerly-report-selection', select);
+  }, []);
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(new Date()), 60000);
     return () => window.clearInterval(timer);
   }, []);
   const today = dateInTimeZone(clock, zone);
@@ -157,6 +180,7 @@ export function AnalyticsPanel() {
               : 'Calendar month'}
         </p>
       </Card>
+      <ExportControls period={period} date={anchor} from={range.from} to={range.to} />
       {query.isPending ? (
         <LoadingState label="Loading the selected reporting period…" />
       ) : query.isError ? (
@@ -197,6 +221,7 @@ export function AnalyticsPanel() {
           ) : (
             <Charts data={data} />
           )}
+          <InsightsPanel period={period} date={anchor} />
           <p className="text-xs leading-5 text-slate-500">
             Uses saved historical {data.currencyCode} amounts, including transactions in archived
             accounts. Transfers and opening balances are excluded. Days without activity are

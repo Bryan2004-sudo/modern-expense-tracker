@@ -1,5 +1,4 @@
 'use client';
-
 import {
   createBudgetSchema,
   updateBudgetSchema,
@@ -16,9 +15,12 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { budgetMonthLabel } from '../utils/budget-display';
-
 interface BudgetFormProps {
   budget?: BudgetProgressDto;
+  draft?: {
+    amount: string;
+    categoryName: string;
+  };
   month: string;
   currencyCode: string;
   categories: CategoryDto[];
@@ -27,9 +29,9 @@ interface BudgetFormProps {
   onCancel: () => void;
   onSubmit: (input: CreateBudgetInput | UpdateBudgetInput) => Promise<void>;
 }
-
 export function BudgetForm({
   budget,
+  draft,
   month,
   currencyCode,
   categories,
@@ -39,7 +41,7 @@ export function BudgetForm({
   onSubmit,
 }: BudgetFormProps) {
   const [categoryId, setCategoryId] = useState(budget?.category.id ?? '');
-  const [amount, setAmount] = useState(budget?.amount ?? '');
+  const [amount, setAmount] = useState(budget?.amount ?? draft?.amount ?? '');
   const [error, setError] = useState('');
   const available = categories.filter(
     (category) =>
@@ -47,7 +49,6 @@ export function BudgetForm({
       !category.isArchived &&
       !budgetedCategoryIds.includes(category.id),
   );
-
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (submitting) return;
@@ -65,9 +66,14 @@ export function BudgetForm({
       setError(caught instanceof Error ? caught.message : 'The budget could not be saved.');
     }
   }
-
   return (
     <form className="space-y-4" noValidate onSubmit={submit}>
+      {draft ? (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+          Assistant draft, not saved. Requested category: {draft.categoryName}. Select the actual
+          category and review the amount in {currencyCode} before clicking Create budget.
+        </p>
+      ) : null}
       <p className="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600">
         {budgetMonthLabel(month)} · Budget in {currencyCode}
       </p>
