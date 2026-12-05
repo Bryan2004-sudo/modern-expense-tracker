@@ -1,6 +1,7 @@
 import type { AuthenticatedUserDto } from '@expense-tracker/contracts';
 import { getPrisma } from '../../infrastructure/database/prisma';
 import type { VerifiedFirebaseIdentity } from '../../infrastructure/auth/firebase-admin';
+import { AppError } from '../../shared/errors/app-error';
 import { normalizeName } from '../../shared/utils/normalize-name';
 import { DEFAULT_CATEGORIES } from './default-categories';
 
@@ -52,21 +53,18 @@ export class PrismaUserRepository implements UserRepository {
         });
       }
 
-      // A Firebase provider can be linked after registration. Matching a verified
-      // email keeps the same financial profile instead of creating a duplicate user.
+      // Only the Firebase UID identifies the owner. Link providers in Firebase,
+      // never reassign an existing financial profile based on email alone.
       const existingByEmail = await transaction.user.findUnique({
         where: { email: identity.email },
       });
 
       if (existingByEmail) {
-        return transaction.user.update({
-          where: { id: existingByEmail.id },
-          data: {
-            firebaseUid: identity.firebaseUid,
-            displayName: identity.displayName,
-            photoUrl: identity.photoUrl,
-          },
-        });
+        throw new AppError(
+          409,
+          'IDENTITY_CONFLICT',
+          'Unable to associate this identity with an existing account.',
+        );
       }
 
       return transaction.user.create({

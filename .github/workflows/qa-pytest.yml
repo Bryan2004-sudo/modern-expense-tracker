@@ -1,0 +1,108 @@
+name: Ledgerly - Pytest QA and coverage
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.15.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: qa/requirements.txt
+
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install pytest dependencies
+        run: python -m pip install -r qa/requirements.txt
+
+      - name: Generate Prisma client and shared contracts
+        run: pnpm prepare:workspace
+
+      - name: Create report directory
+        run: mkdir -p reports
+
+      - name: TypeScript lint and typecheck
+        id: static_checks
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          { pnpm lint && pnpm typecheck; } 2>&1 | tee reports/static-checks.log
+
+      - name: Existing Jest unit and component tests with real coverage
+        id: jest
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          pnpm test:coverage 2>&1 | tee reports/jest-console.log
+
+      - name: Pytest API black-box and source-review suite
+        id: pytest
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python -m pytest qa/tests --require-api -ra \
+            --junitxml=reports/pytest-results.xml 2>&1 | tee reports/pytest-console.log
+        env:
+          NODE_ENV: test
+          WEB_ORIGIN: http://localhost:3000
+
+      - name: Render QA HTML report and GitHub summary
+        if: always()
+        run: |
+          python qa/report.py reports/pytest-results.xml \
+            --html reports/pytest-report.html \
+            --summary reports/qa-summary.md
+          cat reports/qa-summary.md >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo ''
+            echo '### Other quality gates'
+            echo '| Gate | Result |'
+            echo '|---|---|'
+            echo '| Lint + Typecheck | ${{ steps.static_checks.outcome }} |'
+            echo '| Jest + coverage | ${{ steps.jest.outcome }} |'
+            echo '| Pytest HTTP + source review | ${{ steps.pytest.outcome }} |'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test evidence and coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ledgerly-qa-${{ github.run_number }}-${{ github.run_attempt }}
+          retention-days: 30
+          if-no-files-found: warn
+          path: |
+            reports/
+            apps/api/coverage/
+            apps/web/coverage/
+
+      - name: Fail workflow if any quality gate failed
+        if: always()
+        run: |
+          test '${{ steps.static_checks.outcome }}' = 'success'
+          test '${{ steps.jest.outcome }}' = 'success'
+          test '${{ steps.pytest.outcome }}' = 'success'

@@ -1,0 +1,8 @@
+# Python QA / generated evidence
+.venv/
+__pycache__/
+.pytest_cache/
+.coverage
+htmlcov/
+reports/
+firebase-debug.log
