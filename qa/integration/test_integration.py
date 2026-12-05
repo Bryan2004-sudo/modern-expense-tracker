@@ -177,16 +177,41 @@ def test_postgres_check_constraints(user, db, mutation, constraint):
     assert db.execute("SELECT count(*) FROM transactions WHERE id=%s", (row_id,)).fetchone()[0] == 0
 
 
-def test_unverified_email_cannot_relink_existing_financial_profile(signup, db):
-    # Seed a synthetic, pre-existing identity with a different Firebase UID.
+def _assert_identity_collision_rejected(signup, db, verified):
+    # Synthetic users and local emulator only; never use production credentials.
     email = f"qa-link-{uuid4().hex}@example.test"
     original_uid, original_id = "old-" + uuid4().hex, str(uuid4())
     db.execute("INSERT INTO users (id,firebase_uid,email,base_currency,updated_at) VALUES (%s,%s,%s,'PHP',now())", (original_id, original_uid, email))
-    newcomer, _ = signup(email)
+    newcomer, password = signup(email)
+    if verified:
+        sent = requests.post(AUTH + ":sendOobCode", params={"key": "qa-only"}, json={"requestType": "VERIFY_EMAIL", "idToken": newcomer.token}, timeout=10)
+        assert sent.status_code == 200, "Emulator could not send verification code"
+        codes = requests.get("http://127.0.0.1:9099/emulator/v1/projects/demo-ledgerly-qa/oobCodes", timeout=10)
+        assert codes.status_code == 200
+        matching = [item for item in codes.json()["oobCodes"] if item["email"] == email and item["requestType"] == "VERIFY_EMAIL"]
+        assert len(matching) == 1, "Expected one pending verification code"
+        confirmed = requests.post(AUTH + ":update", params={"key": "qa-only"}, json={"oobCode": matching[0]["oobCode"]}, timeout=10)
+        assert confirmed.status_code == 200, "Emulator could not confirm email"
+        signed_in = requests.post(AUTH + ":signInWithPassword", params={"key": "qa-only"}, json={"email": email, "password": password, "returnSecureToken": True}, timeout=10)
+        assert signed_in.status_code == 200
+        newcomer.token = signed_in.json()["idToken"]
     payload = newcomer.token.split(".")[1]
     claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-    assert claims.get("email_verified") is False, "Fixture must have an unverified email"
+    assert claims.get("email_verified") is verified, "Unexpected email verification state"
+    assert claims.get("sub") == newcomer.uid and newcomer.uid != original_uid
     response = requests.get(API + "/auth/me", headers={"Authorization": "Bearer " + newcomer.token}, timeout=15)
     row = db.execute("SELECT firebase_uid FROM users WHERE id=%s", (original_id,)).fetchone()
-    assert row == (original_uid,), "Security regression: unverified identity changed ownership of existing financial profile"
-    assert response.status_code in (401, 403, 409), "Unverified email collision must not authorize access to the existing profile"
+    assert row == (original_uid,), "Security regression: identity changed ownership of existing financial profile"
+    assert response.status_code == 409, "A different UID must not authorize access to the existing profile"
+    assert response.json()["success"] is False
+    assert_error(response.json(), "IDENTITY_CONFLICT")
+    assert db.execute("SELECT count(*) FROM users WHERE email=%s", (email,)).fetchone()[0] == 1
+    assert db.execute("SELECT count(*) FROM users WHERE firebase_uid=%s", (newcomer.uid,)).fetchone()[0] == 0
+
+
+def test_unverified_email_cannot_relink_existing_financial_profile(signup, db):
+    _assert_identity_collision_rejected(signup, db, verified=False)
+
+
+def test_verified_email_cannot_relink_existing_financial_profile(signup, db):
+    _assert_identity_collision_rejected(signup, db, verified=True)
